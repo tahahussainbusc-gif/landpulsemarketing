@@ -164,6 +164,11 @@
       .section-heading h2 { margin: 0; color: #f0f5ef; font-size: 17px; letter-spacing: -.015em; }
       .section-heading p { margin: 5px 0 0; color: var(--muted); font-size: 12px; }
       .field-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 13px; }
+      .field-entry { display: flex; min-width: 0; flex-direction: column; align-items: flex-start; gap: 8px; }
+      .field-entry.wide { grid-column: 1 / -1; }
+      .field-entry > .field-card, .field-entry > .object-card, .field-entry > .array-card { width: 100%; }
+      .field-add-form { display: flex; flex-wrap: wrap; align-items: center; gap: 9px; margin-top: 13px; padding-top: 13px; border-top: 1px solid var(--border); }
+      .field-add-form input, .field-add-form select { min-width: 150px; flex: 1 1 170px; }
       .field-card, .object-card, .array-card {
         min-width: 0; padding: 16px; border: 1px solid var(--border); border-radius: 14px;
         background: var(--surface);
@@ -324,7 +329,7 @@
             <div class="sidebar-heading">
               <p class="sidebar-eyebrow">Land Pulse / CMS</p>
               <h2>Manage content</h2>
-              <p>Choose an area to edit live website content.</p>
+              <p>Website ka text, property listings aur projects yahan manage karein.</p>
             </div>
             <nav class="workspace-nav" aria-label="Main content">
               <button class="workspace-link" type="button" data-document="site" aria-current="page">
@@ -354,7 +359,7 @@
               <option value="team-manager">Manager profile</option>
               <option value="team-sales-executive">Sales executive profile</option>
             </select>
-            <p class="sidebar-note">Add new properties or projects from their page. Homepage sections have their own “Add Item” controls.</p>
+            <p class="sidebar-note">Listing ya project add karein, details edit karein, aur zaroorat par delete karein. Website par tabdeeliyan dikhane ke liye Save &amp; publish dabayein.</p>
           </aside>
 
           <div class="workspace-main panel panel-content">
@@ -369,7 +374,7 @@
               </div>
             </div>
             <div class="admin-guide">
-              <strong>Quick guide:</strong> Choose a section from the menu, edit its fields, then choose <strong>Save &amp; publish</strong>.
+              <strong>Asaan guide:</strong> Menu se section kholein. Nayi listing/project ke liye <strong>Add listing</strong> ya <strong>Add project</strong> dabayein; purana content badalne ke liye uski details edit karein. Item hatane ke liye us item ka <strong>Delete</strong> button use karein. Website par tabdeeliyan dikhane ke liye <strong>Save &amp; publish</strong> dabayein.
               Changes go live only after saving. Upload photos/videos from their field; they attach automatically.
               Import only adds missing starter content and never replaces existing saved content.
             </div>
@@ -510,13 +515,13 @@
       };
 
       const documentHelp = {
-        site: "Homepage content: edit existing text, navigation, stats, testimonials, and page sections.",
-        properties: "Har item ek property hai. Neeche Add listing se nayi property banayein ya existing listing edit karein.",
-        "premium-projects": "Har item ek project card hai. Neeche Add project se naya project banayein ya existing project edit karein.",
-        "social-links": "Social links: platform, URL aur enabled toggle. Band karne ke liye enabled ko off karein.",
-        "team-ceo": "CEO profile: naam, role, bio aur photo/video profile.",
-        "team-manager": "Manager profile: naam, role, bio aur photo/video profile.",
-        "team-sales-executive": "Sales executive profile: naam, role, bio aur photo/video profile."
+        site: "Homepage ka text aur sections edit karein. List mein + Add Item se naya item, Delete se item hatayein. Naye field ke liye neeche Add field use karein.",
+        properties: "Har item ek property listing hai. + Add listing se nayi listing banayein; details edit karein ya Delete se listing hatayein.",
+        "premium-projects": "Har item ek project card hai. + Add project se project banayein; details edit karein ya Delete se project hatayein.",
+        "social-links": "Social links mein platform aur URL edit karein. Naya link Add Item se banayein, ya enabled ko off karke link chhupayein.",
+        "team-ceo": "CEO profile ka naam, role, bio aur photo/video yahan update karein.",
+        "team-manager": "Manager profile ka naam, role, bio aur photo/video yahan update karein.",
+        "team-sales-executive": "Sales Executive profile ka naam, role, bio aur photo/video yahan update karein."
       };
 
       function setStatus(element, message, kind) {
@@ -833,11 +838,16 @@
           .replace(/\b\w/g, character => character.toUpperCase());
       }
 
-      editor.addEventListener("input", markContentChanged, true);
-      editor.addEventListener("change", markContentChanged, true);
-      editor.addEventListener("click", event => {
-        if (event.target instanceof Element && event.target.closest("button")) markContentChanged();
-      }, true);
+      function handleEditorInput(event) {
+        const target = event.target;
+        if (!(target instanceof Element) ||
+            target.closest(".field-add-form") ||
+            target.matches('input[type="file"]')) return;
+        markContentChanged();
+      }
+
+      editor.addEventListener("input", handleEditorInput, true);
+      editor.addEventListener("change", handleEditorInput, true);
 
       function isRecord(value) {
         return value !== null && typeof value === "object" && !Array.isArray(value);
@@ -1104,6 +1114,7 @@
         addButton.addEventListener("click", () => {
           items.push(newArrayItem(key, items));
           setter(items);
+          markContentChanged();
           renderEditor();
         });
         heading.append(title, addButton);
@@ -1129,8 +1140,10 @@
           deleteButton.type = "button";
           deleteButton.textContent = "Delete";
           deleteButton.addEventListener("click", () => {
+            if (!window.confirm(`${humanize(key)} ${index + 1} ko list se delete karein? Website par tabdeeli Save & publish ke baad live hogi.`)) return;
             items.splice(index, 1);
             setter(items);
+            markContentChanged();
             renderEditor();
           });
           itemHead.append(itemTitle, deleteButton);
@@ -1156,41 +1169,11 @@
       }
 
       function renderObjectFields(container, object, onChange, topLevel) {
-        if (!Object.keys(object).length) {
-          const emptyCard = document.createElement("div");
-          emptyCard.className = "field-card wide";
-          const emptyText = document.createElement("p");
-          emptyText.className = "field-note";
-          emptyText.textContent = "This item has no fields yet. Add a field to start building it.";
-          const form = document.createElement("form");
-          form.className = "button-row";
-          const fieldName = document.createElement("input");
-          fieldName.type = "text";
-          fieldName.placeholder = "New field name (for example, title)";
-          fieldName.setAttribute("aria-label", "New field name");
-          const addField = document.createElement("button");
-          addField.className = "button secondary small";
-          addField.type = "submit";
-          addField.textContent = "+ Add Field";
-          form.append(fieldName, addField);
-          form.addEventListener("submit", event => {
-            event.preventDefault();
-            const name = fieldName.value.trim();
-            if (!name) {
-              fieldName.focus();
-              return;
-            }
-            object[name] = "";
-            if (onChange) onChange();
-            renderEditor();
-          });
-          emptyCard.append(emptyText, form);
-          container.append(emptyCard);
-          return;
-        }
         const grid = document.createElement("div");
         grid.className = "field-grid";
         Object.entries(object).forEach(([key, value]) => {
+          const entry = document.createElement("div");
+          entry.className = "field-entry";
           let field;
           const setter = next => {
             object[key] = next;
@@ -1213,9 +1196,70 @@
           } else {
             field = makeFieldCard(key, value, setter);
           }
-          grid.append(field);
+          if (field.classList.contains("wide")) entry.classList.add("wide");
+          entry.append(field);
+          const removeField = document.createElement("button");
+          removeField.className = "button danger small";
+          removeField.type = "button";
+          removeField.textContent = "Remove field";
+          removeField.setAttribute("aria-label", `Remove ${humanize(key)} field`);
+          removeField.addEventListener("click", () => {
+            if (!window.confirm(`${humanize(key)} field delete karein? Website par tabdeeli Save & publish ke baad live hogi.`)) return;
+            delete object[key];
+            if (onChange) onChange();
+            markContentChanged();
+            renderEditor();
+          });
+          entry.append(removeField);
+          grid.append(entry);
         });
         container.append(grid);
+
+        const form = document.createElement("form");
+        form.className = "field-add-form";
+        const fieldName = document.createElement("input");
+        fieldName.type = "text";
+        fieldName.placeholder = "Naye field ka naam (misal: title)";
+        fieldName.setAttribute("aria-label", "New field name");
+        fieldName.required = true;
+        const fieldType = document.createElement("select");
+        fieldType.setAttribute("aria-label", "New field type");
+        [
+          ["text", "Text"],
+          ["number", "Number"],
+          ["boolean", "On / Off"],
+          ["array", "List"],
+          ["object", "Group"]
+        ].forEach(([value, label]) => {
+          const option = document.createElement("option");
+          option.value = value;
+          option.textContent = label;
+          fieldType.append(option);
+        });
+        const addField = document.createElement("button");
+        addField.className = "button secondary small";
+        addField.type = "submit";
+        addField.textContent = "+ Add field";
+        form.append(fieldName, fieldType, addField);
+        form.addEventListener("submit", event => {
+          event.preventDefault();
+          const name = fieldName.value.trim();
+          if (!name) {
+            fieldName.focus();
+            return;
+          }
+          if (Object.prototype.hasOwnProperty.call(object, name)) {
+            setStatus(adminStatus, `“${name}” field pehle se maujood hai. Doosra naam likhein.`, "error");
+            fieldName.focus();
+            return;
+          }
+          const defaults = { text: "", number: 0, boolean: false, array: [], object: {} };
+          object[name] = defaults[fieldType.value];
+          if (onChange) onChange();
+          markContentChanged();
+          renderEditor();
+        });
+        container.append(form);
       }
 
       function renderEditor() {
