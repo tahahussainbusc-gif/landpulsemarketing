@@ -15,3 +15,4 @@ define('LP_OPENAI_API_KEY', '');
 define('LP_OPENAI_MODEL', 'gpt-4o-mini');
 define('LP_FIREBASE_API_KEY', 'AIzaSyCPTwupO7Ki8Eiri2hheP9UpNW9UVsASKQ');
 define('LP_FIREBASE_PROJECT_ID', 'landpulsemarketing-a7bce');
+define('LP_APK_DOWNLOAD_PASSWORD', 'SET_A_NEW_PRIVATE_PASSWORD_HERE');

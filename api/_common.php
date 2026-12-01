@@ -18,14 +18,11 @@ function lp_load_config()
     $config = __DIR__ . '/config.php';
     if (!is_file($config)) {
         lp_json_response(503, array(
-            'error' => 'AI backend is not configured. Hostinger par api/config.php setup karein.'
+            'error' => 'Private API configuration is missing. Hostinger par api/config.php setup karein.'
         ));
     }
 
     require_once $config;
-    if (!defined('LP_GEMINI_API_KEY') && !defined('LP_GROQ_API_KEY') && !defined('LP_OPENAI_API_KEY')) {
-        lp_json_response(503, array('error' => 'AI provider API key is not configured.'));
-    }
 }
 
 function lp_require_post()

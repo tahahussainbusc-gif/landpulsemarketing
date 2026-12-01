@@ -535,6 +535,21 @@
       .toast.error { border-color: #eccaca; background: #fff2f2; color: #761b1b; }
       .toast-icon { background: #d8efdf; color: #16834b; }
       .toast.error .toast-icon { background: #fae1e1; color: #b3261e; }
+      .download-dialog {
+        width: min(440px, calc(100% - 28px)); padding: 0; border: 1px solid #d8e1da;
+        border-radius: 12px; background: #fff; color: #0f0f0f; box-shadow: 0 16px 60px rgba(0,0,0,.3);
+      }
+      .download-dialog::backdrop { background: rgba(0,0,0,.56); }
+      .download-dialog form { display: grid; gap: 14px; padding: 22px; }
+      .download-dialog h2 { margin: 0; font-size: 19px; font-weight: 650; }
+      .download-dialog p { margin: 0; color: #606060; font-size: 13px; line-height: 1.5; }
+      .download-dialog label { color: #333; font-size: 12px; font-weight: 650; }
+      .download-dialog input { width: 100%; min-height: 42px; margin-top: 6px; padding: 10px 12px; border: 1px solid #c9d1cb; border-radius: 6px; background: #fff; color: #111; }
+      .download-dialog .status { min-height: 0; margin: 0; }
+      .download-dialog .status[data-kind="error"] { color: #b3261e; }
+      .download-dialog-actions { display: flex; justify-content: flex-end; gap: 8px; }
+      .download-dialog .button.ghost { border: 1px solid #d8d8d8; background: #fff; color: #333; }
+      .array-card-edit-button { margin-top: 10px; }
       .skeleton { background: #e8e8e8; }
       .skeleton::after { background: linear-gradient(90deg, transparent, rgba(0,0,0,.05), transparent); }
       @media (max-width: 900px) {
@@ -595,6 +610,7 @@
         .array-card-thumbnail { width: var(--preview-width); }
         .array-card { padding: 0 9px; }
         .array-list-header { padding: 9px; }
+        .download-dialog form { padding: 18px; }
       }
     </style>
   </head>
@@ -633,6 +649,7 @@
           </div>
           <div class="topbar-actions">
             <button id="askPersonaPulseButton" class="button secondary" type="button">Ask Persona Pulse</button>
+            <button id="downloadApkButton" class="button ghost" type="button">Download APK</button>
             <details id="createContentMenu" class="create-menu">
               <summary id="createContentButton" class="button"><span class="create-plus-icon" aria-hidden="true">+</span><span>Create</span></summary>
               <div class="create-menu-actions">
@@ -643,6 +660,20 @@
             <button id="logoutButton" class="button ghost" type="button">Sign out</button>
           </div>
         </header>
+        <dialog id="downloadApkDialog" class="download-dialog" aria-labelledby="downloadApkTitle">
+          <form id="downloadApkForm">
+            <h2 id="downloadApkTitle">Download Studio APK</h2>
+            <p>Admin access verified. Enter the private download password to download the Android app.</p>
+            <label for="downloadApkPassword">Download password
+              <input id="downloadApkPassword" type="password" autocomplete="new-password" required>
+            </label>
+            <p id="downloadApkStatus" class="status" role="status" aria-live="polite"></p>
+            <div class="download-dialog-actions">
+              <button id="cancelApkDownload" class="button ghost" type="button">Cancel</button>
+              <button id="confirmApkDownload" class="button" type="submit">Download APK</button>
+            </div>
+          </form>
+        </dialog>
 
         <div class="workspace">
           <aside class="workspace-sidebar" aria-label="Content navigation">
@@ -705,7 +736,7 @@
               </div>
             </div>
             <div class="admin-guide">
-              <strong>Tip:</strong> <strong>+ Create</strong> menu naal navi listing/project banao; property/project pages par <strong>Image size</strong> chhota ya vadda karein aur <strong>View</strong> se Rows ya Columns choose karein. Har property ke <strong>⋮</strong> menu se edit/delete karke <strong>Save &amp; publish</strong> dabayein.
+              <strong>Property update:</strong> property choose karein → <strong>Edit this property</strong> → sirf usi property ke title, description, price ya photo badlein → <strong>Save &amp; publish</strong>. Project ke liye bhi yahi steps hain. Nayi listing <strong>+ Create</strong> se banayein; ⋮ menu se delete karein.
             </div>
             <p id="documentHelp" class="document-help"></p>
 
@@ -839,6 +870,7 @@
       let contentLoadId = 0;
       let currentContent = null;
       let currentDocumentId = null;
+      let focusedArrayItem = null;
       let hasUnsavedChanges = false;
       let saveInProgress = false;
       let editVersion = 0;
@@ -853,6 +885,16 @@
       const contentSearch = document.getElementById("contentSearch");
       const workspaceLinks = [...document.querySelectorAll("[data-document]")];
       const addDocumentItemButton = document.getElementById("addDocumentItem");
+      const downloadApkButton = document.getElementById("downloadApkButton");
+      const downloadApkDialog = document.getElementById("downloadApkDialog");
+      const downloadApkForm = document.getElementById("downloadApkForm");
+      const downloadApkPassword = document.getElementById("downloadApkPassword");
+      const downloadApkStatus = document.getElementById("downloadApkStatus");
+      const confirmApkDownloadButton = document.getElementById("confirmApkDownload");
+      if (window.Capacitor && typeof window.Capacitor.isNativePlatform === "function" &&
+          window.Capacitor.isNativePlatform()) {
+        downloadApkButton.classList.add("hidden");
+      }
       const createContentMenu = document.getElementById("createContentMenu");
       const previewSizeControl = document.getElementById("previewSizeControl");
       const previewSizeSelect = document.getElementById("previewSizeSelect");
@@ -868,9 +910,9 @@
       };
 
       const documentHelp = {
-        site: "Homepage ka text aur sections edit karein. List mein + Add Item se naya item banayein; har item ke ⋮ menu se edit ya delete karein. Naye field ke liye neeche Add field use karein.",
-        properties: "Har item ek property listing hai. + Add listing se nayi listing banayein; item ke ⋮ menu se details edit ya listing delete karein.",
-        "premium-projects": "Har item ek project card hai. + Add project se naya project banayein; item ke ⋮ menu se details edit ya project delete karein.",
+        site: "Homepage ke text aur sections yahan update karein. Naya list item + Add Item se banayein; fields add/remove karne ke baad Save & publish dabayein.",
+        properties: "Jis property ko update karna ho us par Edit this property dabayein. Sirf us property ke fields khulenge; badlav ke baad Save & publish dabayein.",
+        "premium-projects": "Jis project ko update karna ho us par Edit this project dabayein. Sirf us project ke fields khulenge; badlav ke baad Save & publish dabayein.",
         "social-links": "Social links mein platform aur URL edit karein. Naya link Add Item se banayein, ya enabled ko off karke link chhupayein.",
         "team-ceo": "CEO profile ka naam, role, bio aur photo/video yahan update karein.",
         "team-manager": "Manager profile ka naam, role, bio aur photo/video yahan update karein.",
@@ -1128,13 +1170,14 @@
         });
 
         const collectionKey = documentCollectionKeys[documentId];
-        addDocumentItemButton.classList.toggle("hidden", !collectionKey);
+        const isFocusedListing = Boolean(collectionKey && focusedArrayItem && focusedArrayItem.key === collectionKey);
+        addDocumentItemButton.classList.toggle("hidden", !collectionKey || isFocusedListing);
         addDocumentItemButton.textContent = documentId === "premium-projects" ? "+ Add project" : "+ Add listing";
         addDocumentItemButton.disabled = !collectionKey ||
           !isRecord(currentContent) ||
           !Array.isArray(currentContent[collectionKey]);
-        contentSearch.classList.toggle("hidden", !containsArray(currentContent));
-        const supportsListingLayout = Boolean(documentCollectionKeys[documentId]);
+        contentSearch.classList.toggle("hidden", !containsArray(currentContent) || isFocusedListing);
+        const supportsListingLayout = Boolean(collectionKey) && !isFocusedListing;
         previewSizeControl.classList.toggle("hidden", !supportsListingLayout);
         arrayLayoutControl.classList.toggle("hidden", !supportsListingLayout);
       }
@@ -1339,7 +1382,10 @@
         uploadButton.addEventListener("click", () => fileInput.click());
         fileInput.addEventListener("change", () => {
           const file = fileInput.files && fileInput.files[0];
-          if (file) uploadFile(file, uploadButton, urlInput, key, setter, progressWrap, progressPercent, progressBytes, progressFill, complete);
+          if (file) {
+            uploadFile(file, uploadButton, urlInput, key, setter, progressWrap, progressPercent, progressBytes, progressFill, complete);
+            fileInput.value = "";
+          }
         });
         dropZone.addEventListener("dragover", event => {
           event.preventDefault();
@@ -1388,6 +1434,21 @@
         return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
       }
 
+      function mediaUploadErrorMessage(error) {
+        const code = error && typeof error.code === "string" ? error.code : "";
+        const detail = error && typeof error.message === "string" ? error.message : "";
+        const guidance = {
+          "storage/unauthenticated": "Firebase login expire hui hai. Sign out karke admin account mein dobara login karein.",
+          "storage/unauthorized": "Firebase Storage ne permission deny ki. admins/{UID} ka role admin check karein aur Storage rules deploy karein.",
+          "storage/bucket-not-found": "Firebase Storage bucket nahin mili. Firebase Console mein Storage enable karein aur bucket name check karein.",
+          "storage/retry-limit-exceeded": "Firebase Storage ko jawab nahin mila. Internet, bucket aur deployed Storage rules check karein.",
+          "storage/cors-error": "Browser Firebase Storage se connect nahin kar saka. Live HTTPS admin page use karein; local file:// page use na karein."
+        }[code];
+        return [guidance, code ? `Firebase code: ${code}.` : "", detail]
+          .filter(Boolean)
+          .join(" ");
+      }
+
       async function uploadFile(file, button, urlInput, key, setter, progressWrap, progressPercent, progressBytes, progressFill, complete) {
         if (!/^image\/|^video\//.test(file.type) || file.size >= 50 * 1024 * 1024) {
           setStatus(adminStatus, "Sirf image/video file 50 MB se chhoti upload karein.", "error");
@@ -1408,16 +1469,40 @@
           const fileRef = ref(storage, `uploads/${Date.now()}-${safeName}`);
           const task = uploadBytesResumable(fileRef, file, { contentType: file.type });
           const downloadUrl = await new Promise((resolve, reject) => {
+            let settled = false;
+            let timeoutId;
+            const fail = error => {
+              if (settled) return;
+              settled = true;
+              window.clearTimeout(timeoutId);
+              reject(error);
+            };
+            const succeed = value => {
+              if (settled) return;
+              settled = true;
+              window.clearTimeout(timeoutId);
+              resolve(value);
+            };
+            const resetStallTimeout = () => {
+              window.clearTimeout(timeoutId);
+              timeoutId = window.setTimeout(() => {
+                fail(new Error("Upload 60 seconds se progress nahin hui. Internet, Firebase Storage bucket aur deployed Storage rules check karein."));
+                task.cancel();
+              }, 60000);
+            };
+            resetStallTimeout();
             task.on("state_changed", snapshot => {
+              if (settled) return;
+              resetStallTimeout();
               const percent = snapshot.totalBytes ? Math.min(100, Math.round(snapshot.bytesTransferred / snapshot.totalBytes * 100)) : 0;
               progressPercent.textContent = `${percent}%`;
               progressBytes.textContent = `${formatMegabytes(snapshot.bytesTransferred)} / ${formatMegabytes(snapshot.totalBytes)}`;
               progressFill.style.width = `${percent}%`;
-            }, reject, async () => {
+            }, fail, async () => {
               try {
-                resolve(await getDownloadURL(task.snapshot.ref));
+                succeed(await getDownloadURL(task.snapshot.ref));
               } catch (error) {
-                reject(error);
+                fail(error);
               }
             });
           });
@@ -1434,8 +1519,9 @@
           complete.classList.remove("hidden");
           setStatus(adminStatus, `Uploaded and attached to ${humanize(key)}. Save to publish the change.`, "success");
         } catch (error) {
-          setStatus(adminStatus, error.message || "Media upload failed.", "error");
-          notify(error.message || "Media upload failed.", "error");
+          const message = mediaUploadErrorMessage(error) || "Media upload failed.";
+          setStatus(adminStatus, message, "error");
+          notify(message, "error");
         } finally {
           setButtonLoading(button, false, "Upload to this field");
         }
@@ -1526,28 +1612,51 @@
         section.className = "object-card wide";
         section.dataset.arrayKey = key;
         section.dataset.arrayLayout = documentCollectionKeys[currentDocumentId] ? arrayLayoutSelect.value : "row";
+        const isListingCollection = key === documentCollectionKeys[currentDocumentId];
+        const focusedIndex = isListingCollection && focusedArrayItem && focusedArrayItem.key === key
+          ? focusedArrayItem.index
+          : -1;
+        const isFocusedListing = focusedIndex >= 0 && focusedIndex < items.length;
         const heading = document.createElement("div");
         heading.className = "section-heading";
         const title = document.createElement("div");
         const headingText = document.createElement("h2");
-        headingText.textContent = humanize(key);
+        headingText.textContent = isFocusedListing
+          ? `Edit ${currentDocumentId === "premium-projects" ? "project" : "property"}`
+          : humanize(key);
         const count = document.createElement("p");
-        count.textContent = `${items.length} item${items.length === 1 ? "" : "s"}`;
+        count.textContent = isFocusedListing
+          ? `Item ${focusedIndex + 1} of ${items.length} · only this ${currentDocumentId === "premium-projects" ? "project" : "property"} is open`
+          : `${items.length} item${items.length === 1 ? "" : "s"}`;
         title.append(headingText, count);
-        const addButton = document.createElement("button");
-        addButton.className = "button secondary small";
-        addButton.type = "button";
-        addButton.textContent = "+ Add Item";
-        addButton.dataset.arrayAdd = key;
-        addButton.addEventListener("click", () => {
-          items.push(newArrayItem(key, items));
-          getEditingArrayItems(items).add(items.length - 1);
-          setter(items);
-          markContentChanged();
-          renderEditor();
-        });
-        if (key === documentCollectionKeys[currentDocumentId]) addButton.classList.add("hidden");
-        heading.append(title, addButton);
+        heading.append(title);
+        if (isFocusedListing) {
+          const backButton = document.createElement("button");
+          backButton.className = "button secondary small";
+          backButton.type = "button";
+          backButton.textContent = "← Back to all";
+          backButton.addEventListener("click", () => {
+            focusedArrayItem = null;
+            renderEditor();
+          });
+          heading.append(backButton);
+        } else {
+          const addButton = document.createElement("button");
+          addButton.className = "button secondary small";
+          addButton.type = "button";
+          addButton.textContent = "+ Add Item";
+          addButton.dataset.arrayAdd = key;
+          addButton.addEventListener("click", () => {
+            items.push(newArrayItem(key, items));
+            if (isListingCollection) focusedArrayItem = { key, index: items.length - 1 };
+            else getEditingArrayItems(items).add(items.length - 1);
+            setter(items);
+            markContentChanged();
+            renderEditor();
+          });
+          if (isListingCollection) addButton.classList.add("hidden");
+          heading.append(addButton);
+        }
         section.append(heading);
 
         if (!items.length) {
@@ -1557,7 +1666,7 @@
           section.append(empty);
         }
 
-        if (items.length) {
+        if (items.length && !isFocusedListing) {
           const listHeader = document.createElement("div");
           listHeader.className = "array-list-header";
           const imageHeader = document.createElement("span");
@@ -1573,6 +1682,7 @@
         }
 
         items.forEach((item, index) => {
+          if (isFocusedListing && index !== focusedIndex) return;
           const itemCard = document.createElement("div");
           itemCard.className = "array-card";
           itemCard.dataset.searchText = JSON.stringify(item).toLowerCase();
@@ -1631,11 +1741,24 @@
           editButton.setAttribute("aria-label", `Edit ${itemTitle.textContent}`);
           const itemFields = document.createElement("div");
           itemFields.className = "array-card-fields";
+          const isFocusedItem = isFocusedListing && index === focusedIndex;
           const editingItems = getEditingArrayItems(items);
-          const isEditing = editingItems.has(index);
-          editButton.textContent = isEditing ? "Close editor" : "Edit";
-          itemFields.classList.toggle("hidden", !isEditing);
+          const isEditing = editingItems.has(index) && !isListingCollection;
+          editButton.textContent = isListingCollection
+            ? `Edit this ${currentDocumentId === "premium-projects" ? "project" : "property"}`
+            : isEditing ? "Close editor" : "Edit";
+          editButton.classList.toggle("array-card-edit-button", isListingCollection && !isFocusedItem);
+          itemFields.classList.toggle("hidden", !isFocusedItem && !isEditing);
           editButton.addEventListener("click", () => {
+            if (isListingCollection) {
+              focusedArrayItem = { key, index };
+              syncWorkspaceNavigation(currentDocumentId);
+              renderEditor();
+              editor.scrollIntoView({ behavior: "smooth", block: "start" });
+              const firstInput = editor.querySelector('.array-card-fields:not(.hidden) input:not([type="file"]), .array-card-fields:not(.hidden) textarea, .array-card-fields:not(.hidden) select');
+              if (firstInput) firstInput.focus();
+              return;
+            }
             const shouldEdit = itemFields.classList.contains("hidden");
             itemFields.classList.toggle("hidden", !shouldEdit);
             if (shouldEdit) editingItems.add(index);
@@ -1655,6 +1778,7 @@
           deleteButton.addEventListener("click", () => {
             if (!window.confirm(`${itemTitle.textContent} ko list se delete karein? Website par tabdeeli Save & publish ke baad live hogi.`)) return;
             const editing = getEditingArrayItems(items);
+            if (isFocusedItem) focusedArrayItem = null;
             const adjustedEditing = new Set([...editing].filter(itemIndex => itemIndex !== index)
               .map(itemIndex => itemIndex > index ? itemIndex - 1 : itemIndex));
             editing.clear();
@@ -1664,12 +1788,20 @@
             markContentChanged();
             renderEditor();
           });
-          menuActions.append(editButton, deleteButton);
+          if (!isListingCollection) menuActions.append(editButton);
+          menuActions.append(deleteButton);
           itemMenu.append(menuButton, menuActions);
           itemHead.append(thumbnail, itemCopy, itemMeta, itemMenu);
+          if (isListingCollection && !isFocusedItem) itemCopy.append(editButton);
           itemCard.append(itemHead, itemFields);
-          if (isRecord(item)) {
-            renderObjectFields(itemFields, item, () => {}, true);
+          if (isRecord(item) && (isFocusedItem || !isListingCollection)) {
+            if (isFocusedItem) {
+              const instructions = document.createElement("p");
+              instructions.className = "document-help";
+              instructions.textContent = "Sirf is property ke fields edit karein. Website par live karne ke liye Save & publish dabayein.";
+              itemFields.append(instructions);
+            }
+            renderObjectFields(itemFields, item, () => {}, !isFocusedItem);
           } else if (Array.isArray(item)) {
             const note = document.createElement("p");
             note.className = "field-note";
@@ -1692,10 +1824,19 @@
         return section;
       }
 
-      function renderObjectFields(container, object, onChange, topLevel) {
+      function renderObjectFields(container, object, onChange, allowFieldManagement) {
         const grid = document.createElement("div");
         grid.className = "field-grid";
-        Object.entries(object).forEach(([key, value]) => {
+        const entries = Object.entries(object);
+        if (!allowFieldManagement) {
+          const preferredOrder = ["title", "projectTitle", "name", "description", "location", "price", "priceRange", "beds", "baths", "size", "category", "listingType", "badge", "image", "images", "photos"];
+          entries.sort((a, b) => {
+            const first = preferredOrder.indexOf(a[0]);
+            const second = preferredOrder.indexOf(b[0]);
+            return (first < 0 ? preferredOrder.length : first) - (second < 0 ? preferredOrder.length : second);
+          });
+        }
+        entries.forEach(([key, value]) => {
           const entry = document.createElement("div");
           entry.className = "field-entry";
           let field;
@@ -1716,12 +1857,16 @@
             title.append(name);
             heading.append(title);
             field.append(heading);
-            renderObjectFields(field, value, setter, false);
+            renderObjectFields(field, value, setter, allowFieldManagement);
           } else {
             field = makeFieldCard(key, value, setter);
           }
           if (field.classList.contains("wide")) entry.classList.add("wide");
           entry.append(field);
+          if (!allowFieldManagement) {
+            grid.append(entry);
+            return;
+          }
           const removeField = document.createElement("button");
           removeField.className = "button danger small";
           removeField.type = "button";
@@ -1739,6 +1884,7 @@
         });
         container.append(grid);
 
+        if (!allowFieldManagement) return;
         const form = document.createElement("form");
         form.className = "field-add-form";
         const fieldName = document.createElement("input");
@@ -1788,6 +1934,7 @@
 
       function renderEditor() {
         editor.replaceChildren();
+        syncWorkspaceNavigation(currentDocumentId);
         editor.classList.remove("editor-enter");
         void editor.offsetWidth;
         editor.classList.add("editor-enter");
@@ -1848,6 +1995,7 @@
         personaTargetSelect.value = "";
         const documentId = documentSelect.value;
         const requestId = ++contentLoadId;
+        focusedArrayItem = null;
         currentDocumentId = documentId;
         syncWorkspaceNavigation(documentId);
         addDocumentItemButton.disabled = true;
@@ -2056,7 +2204,12 @@
       });
       addDocumentItemButton.addEventListener("click", () => {
         const collectionKey = documentCollectionKeys[currentDocumentId];
-        const addButton = editor.querySelector(`[data-array-add="${collectionKey}"]`);
+        let addButton = editor.querySelector(`[data-array-add="${collectionKey}"]`);
+        if (!addButton && focusedArrayItem) {
+          focusedArrayItem = null;
+          renderEditor();
+          addButton = editor.querySelector(`[data-array-add="${collectionKey}"]`);
+        }
         if (!addButton) {
           setStatus(adminStatus, "List abhi load nahi hui. Pehle reload karke dobara try karein.", "error");
           return;
@@ -2064,7 +2217,7 @@
         addButton.click();
         window.requestAnimationFrame(() => {
           const collection = editor.querySelector(`[data-array-key="${collectionKey}"]`);
-          const lastItem = collection && collection.querySelector(".array-card:last-child");
+          const lastItem = collection && collection.querySelector(".array-card");
           if (lastItem) {
             lastItem.scrollIntoView({ behavior: "smooth", block: "center" });
             const firstInput = lastItem.querySelector('input:not([type="file"]), textarea');
@@ -2076,6 +2229,73 @@
       document.getElementById("saveButton").addEventListener("click", () =>
         publishCurrentContent(saveButton, "Publishing...", "Saved to Live Website!")
       );
+      downloadApkButton.addEventListener("click", () => {
+        downloadApkPassword.value = "";
+        setStatus(downloadApkStatus, "", "info");
+        downloadApkDialog.showModal();
+        downloadApkPassword.focus();
+      });
+      document.getElementById("cancelApkDownload").addEventListener("click", () => downloadApkDialog.close());
+      downloadApkDialog.addEventListener("close", () => {
+        downloadApkPassword.value = "";
+        setStatus(downloadApkStatus, "", "info");
+      });
+      downloadApkForm.addEventListener("submit", async event => {
+        event.preventDefault();
+        const user = auth.currentUser;
+        if (!user) {
+          setStatus(downloadApkStatus, "Pehle admin account mein dobara sign in karein.", "error");
+          return;
+        }
+
+        setButtonLoading(confirmApkDownloadButton, true, "Checking access...");
+        setStatus(downloadApkStatus, "Admin access verify ho rahi hai...", "info");
+        try {
+          const token = await getIdToken(user);
+          const response = await fetch("/api/download-studio-apk.php", {
+            method: "POST",
+            headers: {
+              "Authorization": `Bearer ${token}`,
+              "Content-Type": "application/json"
+            },
+            body: JSON.stringify({ password: downloadApkPassword.value })
+          });
+          if (!response.ok) {
+            let message = `APK download nahin ho saki (HTTP ${response.status}).`;
+            try {
+              const payload = await response.json();
+              if (payload && typeof payload.error === "string") message = payload.error;
+            } catch (error) {
+              if (!(error instanceof SyntaxError)) throw error;
+            }
+            throw new Error(message);
+          }
+
+          if (!(response.headers.get("Content-Type") || "").toLowerCase().includes("application/vnd.android.package-archive")) {
+            throw new Error("Server ne APK file ke bajaye ghalat response diya. Admin se rabta karein.");
+          }
+          const apkBlob = await response.blob();
+          if (apkBlob.size === 0) throw new Error("Downloaded APK file khali hai. Admin se rabta karein.");
+          const signature = new Uint8Array(await apkBlob.slice(0, 4).arrayBuffer());
+          if (signature.length !== 4 || signature[0] !== 0x50 || signature[1] !== 0x4b) {
+            throw new Error("Downloaded file valid APK nahin lagti. Dobara koshish karein.");
+          }
+          const downloadUrl = URL.createObjectURL(apkBlob);
+          const anchor = document.createElement("a");
+          anchor.href = downloadUrl;
+          anchor.download = "LandPulse-Marketing-Studio.apk";
+          document.body.append(anchor);
+          anchor.click();
+          anchor.remove();
+          window.setTimeout(() => URL.revokeObjectURL(downloadUrl), 1000);
+          downloadApkDialog.close();
+          notify("APK download shuru ho gayi.");
+        } catch (error) {
+          setStatus(downloadApkStatus, error.message || "APK download nahin ho saki. Dobara koshish karein.", "error");
+        } finally {
+          setButtonLoading(confirmApkDownloadButton, false, "Download APK");
+        }
+      });
 
       onAuthStateChanged(auth, async user => {
         const checkId = ++authCheckId;

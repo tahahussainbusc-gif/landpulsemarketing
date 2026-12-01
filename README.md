@@ -24,9 +24,9 @@ Before using it:
 3. Copy the admin user's Authentication UID. In Firestore, create `admins/{UID}` and set `role` to the exact string `admin`. Only this manually provisioned UID can edit content; users cannot grant themselves admin access.
 4. Sign in at `/admin/` and use **Import first-time content** once to migrate the existing content. This only creates Firestore documents that do not already exist. The website reads published edits from Firestore and uses checked-in content JSON only as a fallback if Firestore is unavailable or a document has not been imported. `assets-manifest.json` remains static metadata for image and video paths.
 
-The available documents are homepage content, property listings, premium projects, social links, and team profiles. Use the sidebar to choose a section, or the **+ Create** menu to start a property listing or premium project. On listing and project pages, **Image size** changes the thumbnails and **View** switches between row and column cards; use **Add Item** for homepage lists.
+The available documents are homepage content, property listings, premium projects, social links, and team profiles. Use the sidebar to choose a section, or the **+ Create** menu to start a property listing or premium project. On listing and project pages, choose **Edit this property/project** to open only that item, update its labeled fields, then use **Back to all** to return. The **Image size** and **View** controls change thumbnails and row/column layout; use **Add Item** for homepage lists.
 
-Edit fields directly. Use **Delete** to remove a listing, project, or list item. **Add field** supports text, number, on/off, list, and group values; **Remove field** removes a field you no longer need. Confirm deletions before they take effect.
+Edit fields directly. Use **Delete** to remove a listing, project, or list item. **Add field** supports text, number, on/off, list, and group values on general website content; property/project editing focuses on the selected item and does not show schema add/remove controls. Confirm deletions before they take effect.
 
 Changes appear on the website after **Save & publish**. Unsaved edits are flagged, and changing documents asks before discarding them. Upload images and videos from their field; uploads are limited to 50 MB. If Firebase is slow, the admin reports a timeout instead of waiting indefinitely.
 
@@ -42,6 +42,6 @@ With Node.js, JDK 21, and Android SDK Platform 35 / Build Tools 35 installed:
 
 1. Run `npm ci` from `android-admin/`.
 2. Run `npx cap add android` once if the generated `android/` project is not present.
-3. Run `npm run android:apk` to sync the current admin page and build a debug APK at `android-admin/android/app/build/outputs/apk/debug/app-debug.apk`.
+3. Run `npm run android:apk` to sync the current admin page and build the debug APK at `android-admin/android/app/build/outputs/apk/debug/app-debug.apk`. The script also copies the APK to `api/private/landpulse-marketing-studio.apk` for the secured admin download.
 
-Sign in with the same Firebase admin account as the website. The Persona Pulse draft endpoint remains hosted on the website, so it requires the configured site API and is not included as a local Android service.
+In Hostinger's private `api/config.php`, set `LP_APK_DOWNLOAD_PASSWORD` to a new private password of at least 12 characters. Do not reuse a password shared in chat or commit the private config file. After the site files and APK are deployed, the **Download APK** button appears after Firebase admin login and asks for that password; the server verifies both the Firebase admin session and the password, and the APK directory blocks direct web access. The Persona Pulse draft endpoint remains hosted on the website, so it requires the configured site API and is not included as a local Android service.
