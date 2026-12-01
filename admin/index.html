@@ -820,18 +820,10 @@
         setDoc,
         writeBatch
       } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
-      import {
-        getDownloadURL,
-        getStorage,
-        ref,
-        uploadBytesResumable
-      } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-storage.js";
-
       const firebaseConfig = {
         apiKey: "AIzaSyCPTwupO7Ki8Eiri2hheP9UpNW9UVsASKQ",
         authDomain: "landpulsemarketing-a7bce.firebaseapp.com",
         projectId: "landpulsemarketing-a7bce",
-        storageBucket: "landpulsemarketing-a7bce.firebasestorage.app",
         messagingSenderId: "519156346442",
         appId: "1:519156346442:web:503c99c66fc21c56ed80b3",
         measurementId: "G-NNKPV7L5KB"
@@ -840,7 +832,7 @@
       const app = initializeApp(firebaseConfig);
       const auth = getAuth(app);
       const db = getFirestore(app);
-      const storage = getStorage(app);
+      const mediaUploadUrl = "https://landpulsemarketing.com/api/upload-media.php";
       const documents = {
         site: "/content/site.json",
         properties: "/content/properties.json",
@@ -1435,18 +1427,89 @@
       }
 
       function mediaUploadErrorMessage(error) {
-        const code = error && typeof error.code === "string" ? error.code : "";
         const detail = error && typeof error.message === "string" ? error.message : "";
-        const guidance = {
-          "storage/unauthenticated": "Firebase login expire hui hai. Sign out karke admin account mein dobara login karein.",
-          "storage/unauthorized": "Firebase Storage ne permission deny ki. admins/{UID} ka role admin check karein aur Storage rules deploy karein.",
-          "storage/bucket-not-found": "Firebase Storage bucket nahin mili. Firebase Console mein Storage enable karein aur bucket name check karein.",
-          "storage/retry-limit-exceeded": "Firebase Storage ko jawab nahin mila. Internet, bucket aur deployed Storage rules check karein.",
-          "storage/cors-error": "Browser Firebase Storage se connect nahin kar saka. Live HTTPS admin page use karein; local file:// page use na karein."
-        }[code];
-        return [guidance, code ? `Firebase code: ${code}.` : "", detail]
-          .filter(Boolean)
-          .join(" ");
+        return detail || "Hostinger media upload nahi ho saka. HTTPS connection aur PHP upload settings check karein.";
+      }
+
+      async function uploadMediaToHostinger(file, onProgress) {
+        const user = auth.currentUser;
+        if (!user) throw new Error("Admin session expire hui hai. Dobara sign in karein.");
+        const token = await getIdToken(user);
+
+        return new Promise((resolve, reject) => {
+          const request = new XMLHttpRequest();
+          let settled = false;
+          let timeoutId;
+          const fail = error => {
+            if (settled) return;
+            settled = true;
+            window.clearTimeout(timeoutId);
+            reject(error);
+          };
+          const succeed = value => {
+            if (settled) return;
+            settled = true;
+            window.clearTimeout(timeoutId);
+            resolve(value);
+          };
+          const resetStallTimeout = () => {
+            if (settled) return;
+            window.clearTimeout(timeoutId);
+            timeoutId = window.setTimeout(() => {
+              const error = new Error("Hostinger tak 60 seconds se upload progress nahi hui. Internet aur PHP upload limits check karein.");
+              error.code = "hostinger-upload-stalled";
+              fail(error);
+              request.abort();
+            }, 60000);
+          };
+
+          request.open("POST", mediaUploadUrl);
+          request.setRequestHeader("Authorization", `Bearer ${token}`);
+          request.upload.addEventListener("progress", event => {
+            resetStallTimeout();
+            onProgress(event);
+          });
+          request.addEventListener("readystatechange", () => {
+            if (request.readyState >= XMLHttpRequest.HEADERS_RECEIVED) resetStallTimeout();
+          });
+          request.addEventListener("load", () => {
+            let response;
+            try {
+              response = JSON.parse(request.responseText);
+            } catch (error) {
+              const message = request.status === 413
+                ? "Hostinger PHP upload limit ne file reject kar di. upload_max_filesize aur post_max_size barhayein."
+                : `Hostinger ne valid response nahi diya (HTTP ${request.status}).`;
+              fail(new Error(message));
+              return;
+            }
+            if (request.status < 200 || request.status >= 300) {
+              const serverMessage = response && typeof response.error === "string" ? response.error : "";
+              fail(new Error(serverMessage || `Hostinger upload failed (HTTP ${request.status}).`));
+              return;
+            }
+            if (!response || typeof response.url !== "string") {
+              fail(new Error("Hostinger response mein media URL nahi mila."));
+              return;
+            }
+            succeed(response.url);
+          });
+          request.addEventListener("error", () => {
+            fail(new Error("Hostinger se connection nahi bana. Hosted HTTPS admin page, domain, aur PHP endpoint check karein."));
+          });
+          request.addEventListener("abort", () => {
+            fail(new Error("Media upload cancel ho gayi."));
+          });
+
+          const formData = new FormData();
+          formData.append("file", file, file.name);
+          resetStallTimeout();
+          try {
+            request.send(formData);
+          } catch (error) {
+            fail(error);
+          }
+        });
       }
 
       async function uploadFile(file, button, urlInput, key, setter, progressWrap, progressPercent, progressBytes, progressFill, complete) {
@@ -1465,46 +1528,13 @@
         setStatus(adminStatus, "Uploading media to this field...", "info");
 
         try {
-          const safeName = file.name.replace(/[^a-zA-Z0-9._-]+/g, "-");
-          const fileRef = ref(storage, `uploads/${Date.now()}-${safeName}`);
-          const task = uploadBytesResumable(fileRef, file, { contentType: file.type });
-          const downloadUrl = await new Promise((resolve, reject) => {
-            let settled = false;
-            let timeoutId;
-            const fail = error => {
-              if (settled) return;
-              settled = true;
-              window.clearTimeout(timeoutId);
-              reject(error);
-            };
-            const succeed = value => {
-              if (settled) return;
-              settled = true;
-              window.clearTimeout(timeoutId);
-              resolve(value);
-            };
-            const resetStallTimeout = () => {
-              window.clearTimeout(timeoutId);
-              timeoutId = window.setTimeout(() => {
-                fail(new Error("Upload 60 seconds se progress nahin hui. Internet, Firebase Storage bucket aur deployed Storage rules check karein."));
-                task.cancel();
-              }, 60000);
-            };
-            resetStallTimeout();
-            task.on("state_changed", snapshot => {
-              if (settled) return;
-              resetStallTimeout();
-              const percent = snapshot.totalBytes ? Math.min(100, Math.round(snapshot.bytesTransferred / snapshot.totalBytes * 100)) : 0;
-              progressPercent.textContent = `${percent}%`;
-              progressBytes.textContent = `${formatMegabytes(snapshot.bytesTransferred)} / ${formatMegabytes(snapshot.totalBytes)}`;
-              progressFill.style.width = `${percent}%`;
-            }, fail, async () => {
-              try {
-                succeed(await getDownloadURL(task.snapshot.ref));
-              } catch (error) {
-                fail(error);
-              }
-            });
+          const downloadUrl = await uploadMediaToHostinger(file, event => {
+            const transferred = event.loaded || 0;
+            const total = event.total || file.size;
+            const percent = total ? Math.min(100, Math.round(transferred / total * 100)) : 0;
+            progressPercent.textContent = `${percent}%`;
+            progressBytes.textContent = `${formatMegabytes(transferred)} / ${formatMegabytes(total)}`;
+            progressFill.style.width = `${percent}%`;
           });
           urlInput.value = downloadUrl;
           urlInput.dispatchEvent(new Event("input", { bubbles: true }));

@@ -3,7 +3,7 @@ A real estate portal website for Sargodha offering property listings, search fil
 
 ## Hostinger deployment
 
-Upload the repository's website files to the domain's `public_html` directory, keeping the `api/`, `admin/`, `content/`, `images/`, and `PremiumProjects/` folders in their original locations. The AI endpoints require PHP with the cURL extension enabled.
+Upload the repository's website files to the domain's `public_html` directory, keeping the `api/`, `admin/`, `content/`, `images/`, `uploads/`, and `PremiumProjects/` folders in their original locations. The PHP endpoints require cURL; media uploads also require Fileinfo and writable hosting disk space.
 
 The AI key must stay on the server:
 
@@ -15,12 +15,12 @@ The chat, speech, and CMS copy generator use the PHP endpoints in `api/`. Gemini
 
 ## Firebase Admin
 
-The custom admin page is available at `/admin/`. It uses Firebase Email/Password Authentication, Firestore for content, and Firebase Storage for uploaded media.
+The custom admin page is available at `/admin/`. It uses Firebase Email/Password Authentication and Firestore for content. New media uploads are saved on Hostinger through an authenticated PHP endpoint.
 
 Before using it:
 
 1. In Firebase Authentication, enable Email/Password and create the admin user's account. Add the Hostinger website domain to Firebase Authentication's authorized domains.
-2. Create a Firestore database and Firebase Storage bucket. From the project root, deploy the checked-in rules with `firebase deploy --project landpulsemarketing-a7bce --only firestore:rules,storage`.
+2. Create a Firestore database. From the project root, deploy the Firestore rules with `firebase deploy --project landpulsemarketing-a7bce --only firestore:rules`.
 3. Copy the admin user's Authentication UID. In Firestore, create `admins/{UID}` and set `role` to the exact string `admin`. Only this manually provisioned UID can edit content; users cannot grant themselves admin access.
 4. Sign in at `/admin/` and use **Import first-time content** once to migrate the existing content. This only creates Firestore documents that do not already exist. The website reads published edits from Firestore and uses checked-in content JSON only as a fallback if Firestore is unavailable or a document has not been imported. `assets-manifest.json` remains static metadata for image and video paths.
 
@@ -28,15 +28,15 @@ The available documents are homepage content, property listings, premium project
 
 Edit fields directly. Use **Delete** to remove a listing, project, or list item. **Add field** supports text, number, on/off, list, and group values on general website content; property/project editing focuses on the selected item and does not show schema add/remove controls. Confirm deletions before they take effect.
 
-Changes appear on the website after **Save & publish**. Unsaved edits are flagged, and changing documents asks before discarding them. Upload images and videos from their field; uploads are limited to 50 MB. If Firebase is slow, the admin reports a timeout instead of waiting indefinitely.
+Changes appear on the website after **Save & publish**. Unsaved edits are flagged, and changing documents asks before discarding them. Upload images and videos from their field; new files are limited to 50 MB and saved in `public_html/uploads/media/`. The folder is created on the first upload. If Hostinger rejects a file, check **PHP Configuration** in hPanel: `upload_max_filesize` must allow the file size and `post_max_size` must be slightly larger. Media files use the hosting plan's disk space, bandwidth, and inode allowance; Firebase Storage is not required for new uploads. Open the admin at `https://landpulsemarketing.com/admin/`, not as a local `file://` file.
 
 The public website reads published content from Firestore. If Firestore is unavailable or a document has not been imported, it temporarily uses the matching checked-in JSON file so the page can still render; restore the Firebase connection and complete the import to show the latest published edits.
 
-The CMS Persona Pulse copy assistant verifies the signed-in Firebase user and checks the server-managed `admins/{UID}` document for the `admin` role before generating a draft. It can write into an existing text field; review/edit the draft and select **Add to Web** to publish it. Firebase Authentication, Firestore, and Storage remain the CMS services; the website and AI PHP endpoints are hosted on Hostinger. Company Stats should contain verified figures before publishing. Premium projects whose title or location contains "Town" remain visible, but their price is intentionally hidden. The homepage welcome intro fades out after 3.8 seconds.
+The CMS Persona Pulse copy assistant verifies the signed-in Firebase user and checks the server-managed `admins/{UID}` document for the `admin` role before generating a draft. It can write into an existing text field; review/edit the draft and select **Add to Web** to publish it. Firebase Authentication and Firestore remain the CMS services; media uploads and the AI PHP endpoints are hosted on Hostinger. Company Stats should contain verified figures before publishing. Premium projects whose title or location contains "Town" remain visible, but their price is intentionally hidden. The homepage welcome intro fades out after 3.8 seconds.
 
 ## Android admin app
 
-The `android-admin/` project packages the same Firebase-backed Marketing Studio for Android. It bundles the admin page, starter content JSON, and local preview images; edits still publish through Firestore and media uploads use Firebase Storage.
+The `android-admin/` project packages the same Marketing Studio for Android. It bundles the admin page, starter content JSON, and local preview images; edits still publish through Firestore and media uploads are sent securely to `https://landpulsemarketing.com/api/upload-media.php`.
 
 With Node.js, JDK 21, and Android SDK Platform 35 / Build Tools 35 installed:
 
