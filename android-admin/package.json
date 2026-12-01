@@ -5,7 +5,8 @@
   "description": "Android app wrapper for the LandPulse Marketing Studio admin",
   "scripts": {
     "copy:web": "node scripts/copy-web.mjs",
-    "android:apk": "npm run copy:web && npx cap sync android && cd android && gradlew.bat assembleDebug"
+    "copy:apk": "node scripts/copy-apk.mjs",
+    "android:apk": "npm run copy:web && npx cap sync android && cd android && gradlew.bat assembleDebug && cd .. && npm run copy:apk"
   },
   "dependencies": {
     "@capacitor/android": "^7.4.3",
