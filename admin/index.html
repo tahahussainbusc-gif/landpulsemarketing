@@ -1382,7 +1382,10 @@
         uploadButton.addEventListener("click", () => fileInput.click());
         fileInput.addEventListener("change", () => {
           const file = fileInput.files && fileInput.files[0];
-          if (file) uploadFile(file, uploadButton, urlInput, key, setter, progressWrap, progressPercent, progressBytes, progressFill, complete);
+          if (file) {
+            uploadFile(file, uploadButton, urlInput, key, setter, progressWrap, progressPercent, progressBytes, progressFill, complete);
+            fileInput.value = "";
+          }
         });
         dropZone.addEventListener("dragover", event => {
           event.preventDefault();
@@ -1431,6 +1434,21 @@
         return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
       }
 
+      function mediaUploadErrorMessage(error) {
+        const code = error && typeof error.code === "string" ? error.code : "";
+        const detail = error && typeof error.message === "string" ? error.message : "";
+        const guidance = {
+          "storage/unauthenticated": "Firebase login expire hui hai. Sign out karke admin account mein dobara login karein.",
+          "storage/unauthorized": "Firebase Storage ne permission deny ki. admins/{UID} ka role admin check karein aur Storage rules deploy karein.",
+          "storage/bucket-not-found": "Firebase Storage bucket nahin mili. Firebase Console mein Storage enable karein aur bucket name check karein.",
+          "storage/retry-limit-exceeded": "Firebase Storage ko jawab nahin mila. Internet, bucket aur deployed Storage rules check karein.",
+          "storage/cors-error": "Browser Firebase Storage se connect nahin kar saka. Live HTTPS admin page use karein; local file:// page use na karein."
+        }[code];
+        return [guidance, code ? `Firebase code: ${code}.` : "", detail]
+          .filter(Boolean)
+          .join(" ");
+      }
+
       async function uploadFile(file, button, urlInput, key, setter, progressWrap, progressPercent, progressBytes, progressFill, complete) {
         if (!/^image\/|^video\//.test(file.type) || file.size >= 50 * 1024 * 1024) {
           setStatus(adminStatus, "Sirf image/video file 50 MB se chhoti upload karein.", "error");
@@ -1451,16 +1469,40 @@
           const fileRef = ref(storage, `uploads/${Date.now()}-${safeName}`);
           const task = uploadBytesResumable(fileRef, file, { contentType: file.type });
           const downloadUrl = await new Promise((resolve, reject) => {
+            let settled = false;
+            let timeoutId;
+            const fail = error => {
+              if (settled) return;
+              settled = true;
+              window.clearTimeout(timeoutId);
+              reject(error);
+            };
+            const succeed = value => {
+              if (settled) return;
+              settled = true;
+              window.clearTimeout(timeoutId);
+              resolve(value);
+            };
+            const resetStallTimeout = () => {
+              window.clearTimeout(timeoutId);
+              timeoutId = window.setTimeout(() => {
+                fail(new Error("Upload 60 seconds se progress nahin hui. Internet, Firebase Storage bucket aur deployed Storage rules check karein."));
+                task.cancel();
+              }, 60000);
+            };
+            resetStallTimeout();
             task.on("state_changed", snapshot => {
+              if (settled) return;
+              resetStallTimeout();
               const percent = snapshot.totalBytes ? Math.min(100, Math.round(snapshot.bytesTransferred / snapshot.totalBytes * 100)) : 0;
               progressPercent.textContent = `${percent}%`;
               progressBytes.textContent = `${formatMegabytes(snapshot.bytesTransferred)} / ${formatMegabytes(snapshot.totalBytes)}`;
               progressFill.style.width = `${percent}%`;
-            }, reject, async () => {
+            }, fail, async () => {
               try {
-                resolve(await getDownloadURL(task.snapshot.ref));
+                succeed(await getDownloadURL(task.snapshot.ref));
               } catch (error) {
-                reject(error);
+                fail(error);
               }
             });
           });
@@ -1477,8 +1519,9 @@
           complete.classList.remove("hidden");
           setStatus(adminStatus, `Uploaded and attached to ${humanize(key)}. Save to publish the change.`, "success");
         } catch (error) {
-          setStatus(adminStatus, error.message || "Media upload failed.", "error");
-          notify(error.message || "Media upload failed.", "error");
+          const message = mediaUploadErrorMessage(error) || "Media upload failed.";
+          setStatus(adminStatus, message, "error");
+          notify(message, "error");
         } finally {
           setButtonLoading(button, false, "Upload to this field");
         }
