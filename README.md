@@ -24,7 +24,7 @@ Before using it:
 3. Copy the admin user's Authentication UID. In Firestore, create `admins/{UID}` and set `role` to the exact string `admin`. Only this manually provisioned UID can edit content; users cannot grant themselves admin access.
 4. Sign in at `/admin/` and use **Import first-time content** once to migrate the existing content. This only creates Firestore documents that do not already exist. The website reads published edits from Firestore and uses checked-in content JSON only as a fallback if Firestore is unavailable or a document has not been imported. `assets-manifest.json` remains static metadata for image and video paths.
 
-The available documents are homepage content, property listings, premium projects, social links, and team profiles. Use the sidebar to choose a section; add listings and projects from their pages, and use **Add Item** for homepage lists.
+The available documents are homepage content, property listings, premium projects, social links, and team profiles. Use the sidebar to choose a section, or the **+ Create** menu to start a property listing or premium project. On listing and project pages, **Image size** changes the thumbnails and **View** switches between row and column cards; use **Add Item** for homepage lists.
 
 Edit fields directly. Use **Delete** to remove a listing, project, or list item. **Add field** supports text, number, on/off, list, and group values; **Remove field** removes a field you no longer need. Confirm deletions before they take effect.
 
@@ -33,3 +33,15 @@ Changes appear on the website after **Save & publish**. Unsaved edits are flagge
 The public website reads published content from Firestore. If Firestore is unavailable or a document has not been imported, it temporarily uses the matching checked-in JSON file so the page can still render; restore the Firebase connection and complete the import to show the latest published edits.
 
 The CMS Persona Pulse copy assistant verifies the signed-in Firebase user and checks the server-managed `admins/{UID}` document for the `admin` role before generating a draft. It can write into an existing text field; review/edit the draft and select **Add to Web** to publish it. Firebase Authentication, Firestore, and Storage remain the CMS services; the website and AI PHP endpoints are hosted on Hostinger. Company Stats should contain verified figures before publishing. Premium projects whose title or location contains "Town" remain visible, but their price is intentionally hidden. The homepage welcome intro fades out after 3.8 seconds.
+
+## Android admin app
+
+The `android-admin/` project packages the same Firebase-backed Marketing Studio for Android. It bundles the admin page, starter content JSON, and local preview images; edits still publish through Firestore and media uploads use Firebase Storage.
+
+With Node.js, JDK 21, and Android SDK Platform 35 / Build Tools 35 installed:
+
+1. Run `npm ci` from `android-admin/`.
+2. Run `npx cap add android` once if the generated `android/` project is not present.
+3. Run `npm run android:apk` to sync the current admin page and build a debug APK at `android-admin/android/app/build/outputs/apk/debug/app-debug.apk`.
+
+Sign in with the same Firebase admin account as the website. The Persona Pulse draft endpoint remains hosted on the website, so it requires the configured site API and is not included as a local Android service.

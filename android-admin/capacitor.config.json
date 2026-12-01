@@ -1,0 +1,8 @@
+{
+  "appId": "com.landpulsemarketing.studio",
+  "appName": "LandPulse Marketing Studio",
+  "webDir": "www",
+  "server": {
+    "androidScheme": "https"
+  }
+}

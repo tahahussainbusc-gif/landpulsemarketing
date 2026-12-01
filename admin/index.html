@@ -3,8 +3,8 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="theme-color" content="#0b1210">
-    <title>Land Pulse CMS</title>
+    <meta name="theme-color" content="#f9f9f9">
+    <title>LandPulse Marketing Studio</title>
     <style>
       :root {
         color-scheme: dark;
@@ -181,7 +181,27 @@
       .object-card .field-grid { gap: 11px; }
       .array-card { margin-bottom: 11px; background: #0f1914; }
       .array-card-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
-      .array-card-title { margin: 0; color: #dce8df; font-size: 12px; font-weight: 750; }
+      .array-card-title { min-width: 0; margin: 0; overflow-wrap: anywhere; color: #dce8df; font-size: 13px; font-weight: 750; }
+      .array-card-fields { padding-top: 12px; border-top: 1px solid var(--border); }
+      .array-item-menu { position: relative; flex: 0 0 auto; }
+      .array-item-menu > summary {
+        display: grid; width: 36px; height: 36px; place-items: center; border: 1px solid #34483b;
+        border-radius: 10px; background: #17231e; color: #dce8df; cursor: pointer;
+        font-size: 22px; line-height: 1; list-style: none;
+      }
+      .array-item-menu > summary::-webkit-details-marker { display: none; }
+      .array-item-menu > summary:hover, .array-item-menu[open] > summary { border-color: #54745f; background: #203329; }
+      .array-item-menu-actions {
+        position: absolute; z-index: 5; top: calc(100% + 6px); right: 0; display: grid;
+        min-width: 145px; gap: 4px; padding: 6px; border: 1px solid #34483b;
+        border-radius: 11px; background: #17231e; box-shadow: 0 12px 30px rgba(0,0,0,.4);
+      }
+      .array-item-menu-actions button {
+        width: 100%; padding: 9px 10px; border: 0; border-radius: 7px;
+        background: transparent; color: #e3eee6; text-align: left; font-size: 12px;
+      }
+      .array-item-menu-actions button:hover { background: rgba(255,255,255,.07); }
+      .array-item-menu-actions button.danger { color: #ffaaaa; }
       .array-card .field-grid { gap: 11px; }
       .empty-list { margin: 0 0 12px; padding: 18px; border: 1px dashed #34483b; border-radius: 12px; color: var(--muted); text-align: center; font-size: 12px; }
       .toggle-row { display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 30px; }
@@ -284,6 +304,298 @@
       @media (prefers-reduced-motion: reduce) {
         *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
       }
+
+      :root {
+        color-scheme: light;
+        background: #f9f9f9;
+        color: #0f0f0f;
+        --surface: #fff;
+        --surface-raised: #fff;
+        --border: #e5e5e5;
+        --muted: #606060;
+        --green: #16834b;
+        --green-dark: #e7f4ec;
+        --gold: #16834b;
+        --danger: #b3261e;
+      }
+      body { background: #f9f9f9; color: #0f0f0f; }
+      .app-shell { width: 100%; max-width: none; margin: 0; padding: 0 0 40px; }
+      .brand-row {
+        height: 64px; margin: 0; padding: 0 28px; border-bottom: 1px solid #e5e5e5;
+        background: #fff;
+      }
+      .brand-mark {
+        width: 36px; height: 36px; border-radius: 50%; background: #16834b; color: #fff;
+        box-shadow: none; font-size: 15px;
+      }
+      .brand-name { color: #0f0f0f; font-size: 15px; }
+      .brand-caption { color: #606060; font-size: 11px; }
+      .brand-row-label { margin-left: auto; color: #606060; font-size: 10px; font-weight: 750; letter-spacing: .12em; }
+      .panel { border-color: #e5e5e5; border-radius: 8px; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+      .auth-panel { width: min(440px, calc(100% - 32px)); margin: 8vh auto; padding: 30px; }
+      .auth-panel h1 { color: #0f0f0f; }
+      .auth-panel > p { color: #606060; }
+      .topbar {
+        min-height: 100px; align-items: center; margin: 0; padding: 20px 34px;
+        border-bottom: 1px solid #e5e5e5; background: #fff;
+      }
+      .topbar h1 { color: #0f0f0f; font-size: 22px; font-weight: 650; letter-spacing: -.025em; }
+      .topbar p { margin-top: 5px; color: #606060; font-size: 13px; }
+      .topbar-actions { gap: 8px; }
+      .user-pill {
+        margin-top: 8px; padding: 0; border: 0; border-radius: 0;
+        color: #606060; font-size: 11px;
+      }
+      .user-pill::before { width: 6px; height: 6px; background: #16834b; }
+      .workspace { grid-template-columns: 232px minmax(0, 1fr); align-items: stretch; gap: 0; min-height: calc(100vh - 164px); }
+      .workspace-sidebar {
+        position: sticky; top: 0; height: calc(100vh - 164px); min-height: 520px;
+        overflow-y: auto; padding: 18px 12px; border: 0; border-right: 1px solid #e5e5e5;
+        border-radius: 0; background: #fff; box-shadow: none;
+      }
+      .sidebar-channel {
+        display: flex; align-items: center; gap: 11px; margin: 0 7px 22px; padding: 4px 0 18px;
+        border-bottom: 1px solid #e5e5e5;
+      }
+      .sidebar-avatar {
+        display: grid; width: 38px; height: 38px; flex: 0 0 auto; place-items: center;
+        border-radius: 50%; background: #16834b; color: #fff; font-size: 12px; font-weight: 800;
+      }
+      .sidebar-channel-copy { min-width: 0; }
+      .sidebar-channel-copy strong, .sidebar-channel-copy small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .sidebar-channel-copy strong { color: #0f0f0f; font-size: 12px; font-weight: 700; }
+      .sidebar-channel-copy small { margin-top: 4px; color: #606060; font-size: 11px; }
+      .workspace-nav { display: grid; gap: 3px; }
+      .nav-group-label { margin: 12px 12px 5px; color: #606060; font-size: 10px; font-weight: 750; letter-spacing: .1em; }
+      .workspace-link {
+        min-height: 42px; gap: 14px; padding: 0 13px; border: 0; border-radius: 8px;
+        color: #0f0f0f; transition: background .15s;
+      }
+      .workspace-link:hover { transform: none; background: #f2f2f2; }
+      .workspace-link[aria-current="page"] { border: 0; background: #f0f0f0; box-shadow: inset 3px 0 #16834b; }
+      .workspace-icon {
+        width: 22px; height: 22px; border: 0; border-radius: 0; background: transparent;
+        color: #606060; font-size: 18px; font-weight: 500;
+      }
+      .workspace-link[aria-current="page"] .workspace-icon { border: 0; background: transparent; color: #0f0f0f; }
+      .workspace-link-copy strong { color: inherit; font-size: 13px; font-weight: 550; }
+      .workspace-link-copy small, .workspace-link-action { display: none; }
+      .workspace-main { min-width: 0; padding: 24px 34px 32px; background: #f9f9f9; }
+      .toolbar {
+        grid-template-columns: minmax(220px, 1fr) auto; align-items: end; gap: 18px;
+        padding: 0 0 18px; border: 0; border-bottom: 1px solid #e5e5e5;
+        border-radius: 0; background: transparent;
+      }
+      .toolbar label, .field-label { color: #0f0f0f; font-size: 12px; font-weight: 650; }
+      .content-search-label { margin-bottom: 6px !important; }
+      .toolbar input, input:not([type="checkbox"]):not([type="file"]), select, textarea {
+        border-color: #c6c6c6; border-radius: 4px; background: #fff; color: #0f0f0f;
+      }
+      input:focus, select:focus, textarea:focus { border-color: #16834b !important; box-shadow: 0 0 0 1px #16834b; }
+      .toolbar input[type="search"] { max-width: 520px; height: 40px; }
+      .toolbar-actions { align-items: center; }
+      .button {
+        min-height: 38px; padding: 8px 16px; border-radius: 20px;
+        background: #16834b; color: #fff; font-size: 12px; font-weight: 700;
+        transition: background .15s, box-shadow .15s;
+      }
+      .button:hover:not(:disabled) { transform: none; filter: none; background: #0f6b3b; box-shadow: 0 1px 3px rgba(0,0,0,.2); }
+      .button.secondary { border-color: #d3d3d3; background: #fff; color: #0f0f0f; }
+      .button.secondary:hover:not(:disabled), .button.ghost:hover:not(:disabled) { background: #f0f0f0; }
+      .button.ghost { border-color: #d3d3d3; background: transparent; color: #0f0f0f; }
+      .button.danger { border-color: #f0caca; background: #fff; color: #b3261e; }
+      .button.small { min-height: 34px; padding: 6px 12px; }
+      .admin-guide {
+        margin: 14px 0 0; padding: 10px 13px; border: 0; border-left: 3px solid #16834b;
+        border-radius: 2px; background: #edf6f0; color: #3d5144; font-size: 12px; line-height: 1.5;
+      }
+      .admin-guide strong { color: #0f0f0f; }
+      .document-help { margin: 8px 0 0; color: #606060; font-size: 12px; }
+      .ai-panel {
+        margin: 14px 0 0; padding: 15px; border: 1px solid #e5e5e5;
+        border-radius: 8px; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.04);
+      }
+      .ai-panel-head h2 { color: #0f0f0f; }
+      .persona-hint, .field-note { color: #606060; }
+      .persona-draft, textarea { color: #0f0f0f; }
+      .section-heading { align-items: center; margin: 24px 0 12px; }
+      .section-heading h2 { color: #0f0f0f; font-size: 20px; font-weight: 650; }
+      .section-heading p { color: #606060; }
+      .field-grid { gap: 12px; }
+      .field-card, .object-card, .array-card {
+        border-color: #e5e5e5; border-radius: 6px; background: #fff;
+      }
+      .object-card { background: #fff; }
+      .object-card > .section-heading { margin: 0 0 12px; }
+      .field-card textarea { min-height: 104px; }
+      .field-note { color: #606060; }
+      .array-card {
+        display: block; margin: 0; padding: 0 14px; border-bottom: 0; border-radius: 0;
+        background: #fff; transition: background .14s;
+      }
+      .array-card:hover { background: #fdfdfd; }
+      .array-card-head {
+        display: grid; grid-template-columns: var(--preview-width) minmax(0, 1fr) minmax(130px, 220px) 40px;
+        align-items: center; gap: 15px; min-height: 96px; margin: 0; padding: 12px 0;
+      }
+      .array-card-title { color: #0f0f0f; font-size: 13px; font-weight: 650; line-height: 1.4; }
+      #contentEditor { --preview-width: 180px; --column-card-min: 250px; }
+      #contentEditor[data-preview-size="small"] { --preview-width: 116px; --column-card-min: 190px; }
+      #contentEditor[data-preview-size="large"] { --preview-width: 270px; --column-card-min: 320px; }
+      .array-card-copy { min-width: 0; }
+      .array-card-summary { display: -webkit-box; overflow: hidden; margin: 5px 0 0; color: #606060; font-size: 11px; line-height: 1.45; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+      .array-card-thumbnail {
+        position: relative; display: grid; width: var(--preview-width); aspect-ratio: 16 / 9;
+        place-items: center; overflow: hidden; border-radius: 4px; background: #e8eee9; color: #16834b;
+      }
+      .array-card-thumbnail img { display: block; width: 100%; height: 100%; object-fit: cover; }
+      .array-card-thumbnail span { font-size: 11px; font-weight: 800; letter-spacing: .08em; }
+      .array-item-meta { display: grid; gap: 4px; color: #606060; font-size: 11px; line-height: 1.4; }
+      .array-item-meta strong { color: #0f0f0f; font-size: 11px; font-weight: 550; }
+      .array-card-fields { grid-column: 1 / -1; padding: 16px 0 18px; border-top: 1px solid #e5e5e5; }
+      .editor-heading-actions, .preview-size-control { display: flex; align-items: center; gap: 8px; }
+      .preview-size-control { color: #606060; font-size: 11px; }
+      .preview-size-control select { min-height: 34px; padding: 6px 28px 6px 10px; font-size: 12px; }
+      .create-menu { position: relative; }
+      .create-menu > summary { display: inline-flex; align-items: center; gap: 7px; list-style: none; }
+      .create-menu > summary::-webkit-details-marker { display: none; }
+      .create-plus-icon { display: inline-grid; width: 18px; height: 18px; place-items: center; font-size: 20px; font-weight: 700; line-height: 1; }
+      .create-menu-actions {
+        position: absolute; z-index: 8; top: calc(100% + 6px); right: 0; display: grid;
+        width: 220px; gap: 3px; padding: 6px; border: 1px solid #e5e5e5;
+        border-radius: 6px; background: #fff; box-shadow: 0 3px 14px rgba(0,0,0,.18);
+      }
+      .create-menu-actions button {
+        width: 100%; padding: 10px; border: 0; border-radius: 4px; background: #fff;
+        color: #0f0f0f; text-align: left; font-size: 12px;
+      }
+      .create-menu-actions button:hover { background: #f2f2f2; }
+      .array-item-menu > summary {
+        width: 36px; height: 36px; border: 0; border-radius: 50%;
+        background: transparent; color: #606060; font-size: 22px;
+      }
+      .array-item-menu > summary:hover, .array-item-menu[open] > summary { border: 0; background: #ededed; color: #0f0f0f; }
+      .array-item-menu-actions {
+        min-width: 150px; border-color: #e5e5e5; border-radius: 6px;
+        background: #fff; box-shadow: 0 3px 12px rgba(0,0,0,.18);
+      }
+      .array-item-menu-actions button { color: #0f0f0f; }
+      .array-item-menu-actions button:hover { background: #f2f2f2; }
+      .array-item-menu-actions button.danger { color: #b3261e; }
+      .array-list-header {
+        display: grid; grid-template-columns: var(--preview-width) minmax(0, 1fr) minmax(130px, 220px) 40px;
+        gap: 15px; align-items: center; padding: 10px 14px; border: 1px solid #e5e5e5;
+        border-radius: 6px 6px 0 0; background: #fff; color: #606060;
+        font-size: 10px; font-weight: 750; letter-spacing: .06em; text-transform: uppercase;
+      }
+      .array-list-header + .array-card { border-top: 0; }
+      .array-card + .array-card { border-top: 1px solid #e5e5e5; }
+      .array-card:last-of-type { border-bottom: 1px solid #e5e5e5; }
+      .object-card[data-array-key][data-array-layout="column"] {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--column-card-min)), 1fr));
+        align-items: start; gap: 14px;
+      }
+      .object-card[data-array-key][data-array-layout="column"] > .section-heading,
+      .object-card[data-array-key][data-array-layout="column"] > .empty-list { grid-column: 1 / -1; }
+      .object-card[data-array-key][data-array-layout="column"] > .array-list-header { display: none; }
+      .object-card[data-array-key][data-array-layout="column"] > .array-card {
+        min-width: 0; margin: 0; padding: 12px; border: 1px solid #e5e5e5;
+        border-radius: 8px; background: #fff;
+      }
+      .object-card[data-array-key][data-array-layout="column"] > .array-card + .array-card,
+      .object-card[data-array-key][data-array-layout="column"] > .array-card:last-of-type { border-top: 1px solid #e5e5e5; border-bottom: 1px solid #e5e5e5; }
+      .object-card[data-array-key][data-array-layout="column"] .array-card-head {
+        position: relative; display: flex; min-height: 0; flex-direction: column; align-items: stretch;
+        gap: 0; margin: 0; padding: 0;
+      }
+      .object-card[data-array-key][data-array-layout="column"] .array-card-thumbnail {
+        width: min(100%, var(--preview-width)); margin: 0 0 12px;
+      }
+      .object-card[data-array-key][data-array-layout="column"] .array-card-copy { margin-bottom: 8px; padding-right: 38px; }
+      .object-card[data-array-key][data-array-layout="column"] .array-item-meta { padding-right: 38px; }
+      .object-card[data-array-key][data-array-layout="column"] .array-item-menu { position: absolute; z-index: 2; top: 4px; right: 4px; }
+      .array-card-fields .field-entry > .button.danger { margin-top: 1px; }
+      .empty-list { border-color: #d3d3d3; border-radius: 6px; background: #fff; color: #606060; }
+      .field-add-form { border-color: #e5e5e5; }
+      .toggle-copy { color: #0f0f0f; }
+      .switch-track { background: #c6c6c6; }
+      .switch input:checked + .switch-track { background: #16834b; }
+      .media-preview { border-color: #e5e5e5; border-radius: 6px; background: #f7f7f7; color: #606060; }
+      .drop-zone { border-color: #b7c8bc; border-radius: 6px; background: #f4f8f5; color: #606060; }
+      .drop-zone strong { color: #0f0f0f; }
+      .progress-track { background: #e5e5e5; }
+      .progress-fill { background: #16834b; }
+      .upload-complete { color: #16834b; }
+      .footer-actions { border-color: #e5e5e5; }
+      .footer-actions p, .status { color: #606060; }
+      .status[data-kind="error"] { color: #b3261e; }
+      .status[data-kind="success"] { color: #16834b; }
+      .toast { border-color: #b7d7c2; background: #edf6f0; color: #163a25; box-shadow: 0 3px 14px rgba(0,0,0,.15); }
+      .toast.error { border-color: #eccaca; background: #fff2f2; color: #761b1b; }
+      .toast-icon { background: #d8efdf; color: #16834b; }
+      .toast.error .toast-icon { background: #fae1e1; color: #b3261e; }
+      .skeleton { background: #e8e8e8; }
+      .skeleton::after { background: linear-gradient(90deg, transparent, rgba(0,0,0,.05), transparent); }
+      @media (max-width: 900px) {
+        .workspace { grid-template-columns: 200px minmax(0, 1fr); }
+        .workspace-main { padding: 22px 22px 30px; }
+        #contentEditor[data-preview-size="small"] { --preview-width: 88px; --column-card-min: 175px; }
+        #contentEditor[data-preview-size="medium"] { --preview-width: 138px; --column-card-min: 220px; }
+        #contentEditor[data-preview-size="large"] { --preview-width: 190px; --column-card-min: 270px; }
+        .array-card-head, .array-list-header { grid-template-columns: var(--preview-width) minmax(0, 1fr) minmax(110px, 170px) 38px; gap: 11px; }
+        .array-card-thumbnail { width: var(--preview-width); }
+      }
+      @media (max-width: 740px) {
+        .brand-row { height: 58px; padding: 0 16px; }
+        .brand-row-label { font-size: 9px; }
+        .topbar { min-height: 0; align-items: flex-start; padding: 18px 16px; }
+        .topbar-actions { width: auto; }
+        .editor-heading-actions { flex-wrap: wrap; justify-content: flex-end; }
+        .preview-size-control { gap: 5px; font-size: 10px; }
+        .workspace { display: block; min-height: 0; }
+        .workspace-sidebar { position: static; height: auto; min-height: 0; padding: 12px; border-right: 0; border-bottom: 1px solid #e5e5e5; }
+        .sidebar-channel { display: none; }
+        .workspace-nav { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
+        .nav-group-label { grid-column: 1 / -1; margin: 6px 8px 3px; }
+        .workspace-link { min-height: 54px; flex-direction: column; justify-content: center; gap: 2px; padding: 6px 3px; text-align: center; }
+        .workspace-link-copy { min-width: 0; flex: none; }
+        .workspace-link-copy strong { display: block; overflow: hidden; max-width: 100%; font-size: 10px; text-overflow: ellipsis; white-space: nowrap; }
+        .workspace-icon { height: 20px; }
+        .workspace-main { padding: 18px 14px 24px; }
+        .toolbar { grid-template-columns: 1fr; gap: 10px; }
+        .toolbar-actions { justify-content: flex-start; }
+        .persona-controls { grid-template-columns: 1fr; }
+        .field-grid { grid-template-columns: 1fr; }
+        .field-card.wide, .object-card.wide, .array-card.wide { grid-column: auto; }
+        #contentEditor[data-preview-size="small"] { --preview-width: 76px; --column-card-min: 150px; }
+        #contentEditor[data-preview-size="medium"] { --preview-width: 112px; --column-card-min: 190px; }
+        #contentEditor[data-preview-size="large"] { --preview-width: 152px; --column-card-min: 240px; }
+        .array-card-head, .array-list-header { grid-template-columns: var(--preview-width) minmax(0, 1fr) 38px; gap: 10px; }
+        .array-card-thumbnail { width: var(--preview-width); }
+        .array-item-meta, .array-list-header > :nth-child(3) { display: none; }
+        .array-card-fields { grid-column: 1 / -1; }
+      }
+      @media (max-width: 480px) {
+        .brand-row { padding: 0 12px; }
+        .topbar { flex-direction: row; gap: 8px; }
+        .topbar h1 { font-size: 17px; }
+        .topbar p { font-size: 11px; }
+        .topbar-actions { flex-direction: column; align-items: flex-end; }
+        .topbar-actions .button { flex: none; min-height: 32px; padding: 6px 11px; font-size: 10px; }
+        .editor-heading-actions { gap: 5px; }
+        .preview-size-control select { min-height: 32px; padding: 5px 22px 5px 7px; }
+        .workspace-nav { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+        .footer-actions { align-items: stretch; flex-direction: column-reverse; }
+        .footer-actions .button { width: 100%; }
+        #contentEditor[data-preview-size="small"] { --preview-width: 76px; --column-card-min: 145px; }
+        #contentEditor[data-preview-size="medium"] { --preview-width: 108px; --column-card-min: 185px; }
+        #contentEditor[data-preview-size="large"] { --preview-width: 148px; --column-card-min: 230px; }
+        .array-card-head, .array-list-header { grid-template-columns: var(--preview-width) minmax(0, 1fr) 36px; gap: 8px; }
+        .array-card-thumbnail { width: var(--preview-width); }
+        .array-card { padding: 0 9px; }
+        .array-list-header { padding: 9px; }
+      }
     </style>
   </head>
   <body>
@@ -291,7 +603,8 @@
     <main class="app-shell">
       <div class="brand-row">
         <div class="brand-mark" aria-hidden="true">L</div>
-        <div><p class="brand-name">LAND PULSE</p><p class="brand-caption">CONTENT STUDIO</p></div>
+        <div><p class="brand-name">LandPulse</p><p class="brand-caption">Marketing Studio</p></div>
+        <span class="brand-row-label">WEBSITE MANAGER</span>
       </div>
 
       <section id="authLoading" class="panel auth-panel" role="status" aria-live="polite">
@@ -314,43 +627,62 @@
       <section id="adminPanel" class="hidden">
         <header class="topbar">
           <div>
-            <h1>Content Studio</h1>
-            <p>Edit and publish the content that powers your website.</p>
+            <h1>LandPulse Marketing Studio</h1>
+            <p>Manage your website content, properties and projects.</p>
             <div id="signedInUser" class="user-pill"></div>
           </div>
           <div class="topbar-actions">
-            <button id="askPersonaPulseButton" class="button" type="button">Ask Persona Pulse</button>
-            <button id="logoutButton" class="button secondary" type="button">Sign out</button>
+            <button id="askPersonaPulseButton" class="button secondary" type="button">Ask Persona Pulse</button>
+            <details id="createContentMenu" class="create-menu">
+              <summary id="createContentButton" class="button"><span class="create-plus-icon" aria-hidden="true">+</span><span>Create</span></summary>
+              <div class="create-menu-actions">
+                <button type="button" data-create-document="properties">New property listing</button>
+                <button type="button" data-create-document="premium-projects">New premium project</button>
+              </div>
+            </details>
+            <button id="logoutButton" class="button ghost" type="button">Sign out</button>
           </div>
         </header>
 
         <div class="workspace">
-          <aside class="workspace-sidebar panel" aria-label="Content navigation">
-            <div class="sidebar-heading">
-              <p class="sidebar-eyebrow">Land Pulse / CMS</p>
-              <h2>Manage content</h2>
-              <p>Website ka text, property listings aur projects yahan manage karein.</p>
+          <aside class="workspace-sidebar" aria-label="Content navigation">
+            <div class="sidebar-channel">
+              <span class="sidebar-avatar" aria-hidden="true">LP</span>
+              <span class="sidebar-channel-copy"><strong>LandPulse Marketing</strong><small>Studio dashboard</small></span>
             </div>
-            <nav class="workspace-nav" aria-label="Main content">
-              <button class="workspace-link" type="button" data-document="site" aria-current="page">
-                <span class="workspace-icon" aria-hidden="true">CP</span>
-                <span class="workspace-link-copy"><strong>Content Page</strong><small>Homepage text &amp; sections</small></span>
-                <span class="workspace-link-action">Edit</span>
-              </button>
+            <nav class="workspace-nav" aria-label="Studio sections">
+              <p class="nav-group-label">STUDIO</p>
               <button class="workspace-link" type="button" data-document="premium-projects">
-                <span class="workspace-icon" aria-hidden="true">VIP</span>
-                <span class="workspace-link-copy"><strong>Premium Properties</strong><small>Featured projects</small></span>
-                <span class="workspace-link-action">Edit</span>
+                <span class="workspace-icon" aria-hidden="true">▣</span>
+                <span class="workspace-link-copy"><strong>Premium projects</strong></span>
               </button>
               <button class="workspace-link" type="button" data-document="properties">
-                <span class="workspace-icon" aria-hidden="true">PL</span>
-                <span class="workspace-link-copy"><strong>Property Listing</strong><small>Homes, plots &amp; rentals</small></span>
-                <span class="workspace-link-action">Edit</span>
+                <span class="workspace-icon" aria-hidden="true">▤</span>
+                <span class="workspace-link-copy"><strong>Property listings</strong></span>
+              </button>
+              <p class="nav-group-label">WEBSITE</p>
+              <button class="workspace-link" type="button" data-document="site">
+                <span class="workspace-icon" aria-hidden="true">⌘</span>
+                <span class="workspace-link-copy"><strong>Homepage content</strong></span>
+              </button>
+              <button class="workspace-link" type="button" data-document="social-links">
+                <span class="workspace-icon" aria-hidden="true">◎</span>
+                <span class="workspace-link-copy"><strong>Social links</strong></span>
+              </button>
+              <button class="workspace-link" type="button" data-document="team-ceo">
+                <span class="workspace-icon" aria-hidden="true">◉</span>
+                <span class="workspace-link-copy"><strong>CEO profile</strong></span>
+              </button>
+              <button class="workspace-link" type="button" data-document="team-manager">
+                <span class="workspace-icon" aria-hidden="true">◉</span>
+                <span class="workspace-link-copy"><strong>Manager profile</strong></span>
+              </button>
+              <button class="workspace-link" type="button" data-document="team-sales-executive">
+                <span class="workspace-icon" aria-hidden="true">◉</span>
+                <span class="workspace-link-copy"><strong>Sales executive</strong></span>
               </button>
             </nav>
-            <div class="sidebar-divider"></div>
-            <label class="sidebar-select-label" for="documentSelect">More content</label>
-            <select id="documentSelect">
+            <select id="documentSelect" class="hidden" aria-hidden="true" tabindex="-1">
               <option value="site">Content Page</option>
               <option value="properties">Property Listing</option>
               <option value="premium-projects">Premium Properties</option>
@@ -359,24 +691,21 @@
               <option value="team-manager">Manager profile</option>
               <option value="team-sales-executive">Sales executive profile</option>
             </select>
-            <p class="sidebar-note">Listing ya project add karein, details edit karein, aur zaroorat par delete karein. Website par tabdeeliyan dikhane ke liye Save &amp; publish dabayein.</p>
           </aside>
 
-          <div class="workspace-main panel panel-content">
+          <div class="workspace-main">
             <div class="toolbar">
               <div>
-                <strong>Publishing tools</strong>
-                <p class="field-note">Import is only needed during first-time setup.</p>
+                <label class="content-search-label" for="contentSearch">Search your content</label>
+                <input id="contentSearch" type="search" placeholder="Search titles, locations, details..." autocomplete="off">
               </div>
               <div class="toolbar-actions">
-                <button id="importButton" class="button secondary" type="button">Import first-time content</button>
+                <button id="importButton" class="button ghost" type="button">Import content</button>
                 <button id="loadButton" class="button ghost" type="button">Reload</button>
               </div>
             </div>
             <div class="admin-guide">
-              <strong>Asaan guide:</strong> Menu se section kholein. Nayi listing/project ke liye <strong>Add listing</strong> ya <strong>Add project</strong> dabayein; purana content badalne ke liye uski details edit karein. Item hatane ke liye us item ka <strong>Delete</strong> button use karein. Website par tabdeeliyan dikhane ke liye <strong>Save &amp; publish</strong> dabayein.
-              Changes go live only after saving. Upload photos/videos from their field; they attach automatically.
-              Import only adds missing starter content and never replaces existing saved content.
+              <strong>Tip:</strong> <strong>+ Create</strong> menu naal navi listing/project banao; property/project pages par <strong>Image size</strong> chhota ya vadda karein aur <strong>View</strong> se Rows ya Columns choose karein. Har property ke <strong>⋮</strong> menu se edit/delete karke <strong>Save &amp; publish</strong> dabayein.
             </div>
             <p id="documentHelp" class="document-help"></p>
 
@@ -412,7 +741,24 @@
 
             <div class="section-heading">
               <div><h2 id="editorTitle">Content Page</h2><p id="editorSubtitle">Edit existing website content and sections.</p></div>
-              <button id="addDocumentItem" class="button secondary small hidden" type="button">+ Add item</button>
+              <div class="editor-heading-actions">
+                <label id="previewSizeControl" class="preview-size-control hidden" for="previewSizeSelect">
+                  <span>Image size</span>
+                  <select id="previewSizeSelect" aria-label="Change item preview size">
+                    <option value="small">Small</option>
+                    <option value="medium" selected>Medium</option>
+                    <option value="large">Large</option>
+                  </select>
+                </label>
+                <label id="arrayLayoutControl" class="preview-size-control hidden" for="arrayLayoutSelect">
+                  <span>View</span>
+                  <select id="arrayLayoutSelect" aria-label="Choose property layout">
+                    <option value="row" selected>Rows</option>
+                    <option value="column">Columns</option>
+                  </select>
+                </label>
+                <button id="addDocumentItem" class="button secondary small hidden" type="button">+ Add item</button>
+              </div>
             </div>
             <div id="contentEditor" aria-live="polite"></div>
 
@@ -499,12 +845,19 @@
       let personaGenerationInProgress = false;
       let personaGenerationId = 0;
       let personaTargets = [];
+      const editingArrayItems = new WeakMap();
       let toastTimer;
       const firestoreTimeoutMs = 8000;
       const saveButton = document.getElementById("saveButton");
       const documentSelect = document.getElementById("documentSelect");
+      const contentSearch = document.getElementById("contentSearch");
       const workspaceLinks = [...document.querySelectorAll("[data-document]")];
       const addDocumentItemButton = document.getElementById("addDocumentItem");
+      const createContentMenu = document.getElementById("createContentMenu");
+      const previewSizeControl = document.getElementById("previewSizeControl");
+      const previewSizeSelect = document.getElementById("previewSizeSelect");
+      const arrayLayoutControl = document.getElementById("arrayLayoutControl");
+      const arrayLayoutSelect = document.getElementById("arrayLayoutSelect");
       const personaTargetSelect = document.getElementById("personaTarget");
       const personaDraft = document.getElementById("personaDraft");
       const generatePersonaCopyButton = document.getElementById("generatePersonaCopy");
@@ -515,9 +868,9 @@
       };
 
       const documentHelp = {
-        site: "Homepage ka text aur sections edit karein. List mein + Add Item se naya item, Delete se item hatayein. Naye field ke liye neeche Add field use karein.",
-        properties: "Har item ek property listing hai. + Add listing se nayi listing banayein; details edit karein ya Delete se listing hatayein.",
-        "premium-projects": "Har item ek project card hai. + Add project se project banayein; details edit karein ya Delete se project hatayein.",
+        site: "Homepage ka text aur sections edit karein. List mein + Add Item se naya item banayein; har item ke ⋮ menu se edit ya delete karein. Naye field ke liye neeche Add field use karein.",
+        properties: "Har item ek property listing hai. + Add listing se nayi listing banayein; item ke ⋮ menu se details edit ya listing delete karein.",
+        "premium-projects": "Har item ek project card hai. + Add project se naya project banayein; item ke ⋮ menu se details edit ya project delete karein.",
         "social-links": "Social links mein platform aur URL edit karein. Naya link Add Item se banayein, ya enabled ko off karke link chhupayein.",
         "team-ceo": "CEO profile ka naam, role, bio aur photo/video yahan update karein.",
         "team-manager": "Manager profile ka naam, role, bio aur photo/video yahan update karein.",
@@ -780,6 +1133,16 @@
         addDocumentItemButton.disabled = !collectionKey ||
           !isRecord(currentContent) ||
           !Array.isArray(currentContent[collectionKey]);
+        contentSearch.classList.toggle("hidden", !containsArray(currentContent));
+        const supportsListingLayout = Boolean(documentCollectionKeys[documentId]);
+        previewSizeControl.classList.toggle("hidden", !supportsListingLayout);
+        arrayLayoutControl.classList.toggle("hidden", !supportsListingLayout);
+      }
+
+      function containsArray(value) {
+        if (Array.isArray(value)) return true;
+        if (!isRecord(value)) return false;
+        return Object.values(value).some(containsArray);
       }
 
       function notify(message, kind) {
@@ -1094,10 +1457,75 @@
         return {};
       }
 
+      function getEditingArrayItems(items) {
+        let editing = editingArrayItems.get(items);
+        if (!editing) {
+          editing = new Set();
+          editingArrayItems.set(items, editing);
+        }
+        return editing;
+      }
+
+      function getArrayItemLabel(key, item, index) {
+        if (isRecord(item)) {
+          const labelKeys = ["title", "name", "projectTitle", "location", "platform", "label"];
+          for (const labelKey of labelKeys) {
+            const value = item[labelKey];
+            if (typeof value === "string" && value.trim()) return value.trim();
+          }
+        } else if (typeof item === "string" && item.trim()) {
+          return item.trim();
+        }
+        return `${humanize(key)} ${index + 1}`;
+      }
+
+      function getArrayItemSummary(item) {
+        if (!isRecord(item)) return "";
+        const details = [
+          item.location,
+          item.projectTitle,
+          item.price || item.priceRange,
+          item.description
+        ].filter(value => typeof value === "string" && value.trim());
+        return details.join(" · ").slice(0, 180);
+      }
+
+      function getArrayItemThumbnail(item) {
+        if (typeof item === "string" && /^(https?:|\/)/i.test(item)) return item;
+        if (!isRecord(item)) return "";
+        for (const key of ["image", "thumbnail", "cover", "photo"]) {
+          if (typeof item[key] === "string" && item[key].trim()) return item[key].trim();
+        }
+        for (const key of ["photos", "images"]) {
+          if (Array.isArray(item[key]) && typeof item[key][0] === "string" && item[key][0].trim()) {
+            return item[key][0].trim();
+          }
+        }
+        return "";
+      }
+
+      function updateContentSearch() {
+        const query = contentSearch.value.trim().toLowerCase();
+        editor.querySelectorAll("[data-array-key]").forEach(section => {
+          const cards = [...section.children].filter(child => child.classList.contains("array-card"));
+          let visibleCount = 0;
+          cards.forEach(card => {
+            const matches = !query || card.dataset.searchText.includes(query);
+            card.classList.toggle("hidden", !matches);
+            if (matches) visibleCount += 1;
+          });
+          const noResults = section.querySelector(".array-search-empty");
+          if (noResults) {
+            noResults.classList.toggle("hidden", !query || visibleCount > 0 || cards.length === 0);
+          }
+        });
+      }
+
       function renderArray(key, items, setter) {
         const section = document.createElement("section");
         section.className = "object-card wide";
         section.dataset.arrayKey = key;
+        section.dataset.arrayLayout = documentCollectionKeys[currentDocumentId] ? arrayLayoutSelect.value : "row";
         const heading = document.createElement("div");
         heading.className = "section-heading";
         const title = document.createElement("div");
@@ -1113,10 +1541,12 @@
         addButton.dataset.arrayAdd = key;
         addButton.addEventListener("click", () => {
           items.push(newArrayItem(key, items));
+          getEditingArrayItems(items).add(items.length - 1);
           setter(items);
           markContentChanged();
           renderEditor();
         });
+        if (key === documentCollectionKeys[currentDocumentId]) addButton.classList.add("hidden");
         heading.append(title, addButton);
         section.append(heading);
 
@@ -1127,44 +1557,138 @@
           section.append(empty);
         }
 
+        if (items.length) {
+          const listHeader = document.createElement("div");
+          listHeader.className = "array-list-header";
+          const imageHeader = document.createElement("span");
+          imageHeader.textContent = "Preview";
+          const contentHeader = document.createElement("span");
+          contentHeader.textContent = "Content";
+          const detailsHeader = document.createElement("span");
+          detailsHeader.textContent = "Details";
+          const actionsHeader = document.createElement("span");
+          actionsHeader.textContent = "Actions";
+          listHeader.append(imageHeader, contentHeader, detailsHeader, actionsHeader);
+          section.append(listHeader);
+        }
+
         items.forEach((item, index) => {
           const itemCard = document.createElement("div");
           itemCard.className = "array-card";
+          itemCard.dataset.searchText = JSON.stringify(item).toLowerCase();
           const itemHead = document.createElement("div");
           itemHead.className = "array-card-head";
+          const thumbnail = document.createElement("div");
+          thumbnail.className = "array-card-thumbnail";
+          const thumbnailUrl = getArrayItemThumbnail(item);
+          if (thumbnailUrl) {
+            const image = document.createElement("img");
+            image.src = thumbnailUrl;
+            image.alt = "";
+            image.loading = "lazy";
+            image.addEventListener("error", () => {
+              thumbnail.replaceChildren();
+              const fallback = document.createElement("span");
+              fallback.textContent = "LANDPULSE";
+              thumbnail.append(fallback);
+            }, { once: true });
+            thumbnail.append(image);
+          } else {
+            const fallback = document.createElement("span");
+            fallback.textContent = "LANDPULSE";
+            thumbnail.append(fallback);
+          }
+          const itemCopy = document.createElement("div");
+          itemCopy.className = "array-card-copy";
           const itemTitle = document.createElement("p");
           itemTitle.className = "array-card-title";
-          itemTitle.textContent = `${humanize(key)} ${index + 1}`;
+          itemTitle.textContent = getArrayItemLabel(key, item, index);
+          const itemSummary = document.createElement("p");
+          itemSummary.className = "array-card-summary";
+          itemSummary.textContent = getArrayItemSummary(item);
+          itemCopy.append(itemTitle, itemSummary);
+          const itemMeta = document.createElement("div");
+          itemMeta.className = "array-item-meta";
+          const itemType = document.createElement("strong");
+          itemType.textContent = key === "listings" ? "Property listing" :
+            key === "projects" ? "Premium project" : humanize(key);
+          itemMeta.append(itemType);
+          if (isRecord(item)) {
+            const category = item.category || item.listingType || item.badge;
+            const price = item.price || item.priceRange;
+            if (typeof category === "string" && category.trim()) itemMeta.append(document.createTextNode(category.trim()));
+            if (typeof price === "string" && price.trim()) itemMeta.append(document.createTextNode(price.trim()));
+          }
+          const itemMenu = document.createElement("details");
+          itemMenu.className = "array-item-menu";
+          const menuButton = document.createElement("summary");
+          menuButton.textContent = "⋮";
+          menuButton.setAttribute("aria-label", `Options for ${itemTitle.textContent}`);
+          const menuActions = document.createElement("div");
+          menuActions.className = "array-item-menu-actions";
+          const editButton = document.createElement("button");
+          editButton.type = "button";
+          editButton.setAttribute("aria-label", `Edit ${itemTitle.textContent}`);
+          const itemFields = document.createElement("div");
+          itemFields.className = "array-card-fields";
+          const editingItems = getEditingArrayItems(items);
+          const isEditing = editingItems.has(index);
+          editButton.textContent = isEditing ? "Close editor" : "Edit";
+          itemFields.classList.toggle("hidden", !isEditing);
+          editButton.addEventListener("click", () => {
+            const shouldEdit = itemFields.classList.contains("hidden");
+            itemFields.classList.toggle("hidden", !shouldEdit);
+            if (shouldEdit) editingItems.add(index);
+            else editingItems.delete(index);
+            editButton.textContent = shouldEdit ? "Close editor" : "Edit";
+            itemMenu.open = false;
+            if (shouldEdit) {
+              const firstInput = itemFields.querySelector('input:not([type="file"]), textarea, select');
+              if (firstInput) firstInput.focus();
+            }
+          });
           const deleteButton = document.createElement("button");
-          deleteButton.className = "button danger small";
+          deleteButton.className = "danger";
           deleteButton.type = "button";
           deleteButton.textContent = "Delete";
+          deleteButton.setAttribute("aria-label", `Delete ${itemTitle.textContent}`);
           deleteButton.addEventListener("click", () => {
-            if (!window.confirm(`${humanize(key)} ${index + 1} ko list se delete karein? Website par tabdeeli Save & publish ke baad live hogi.`)) return;
+            if (!window.confirm(`${itemTitle.textContent} ko list se delete karein? Website par tabdeeli Save & publish ke baad live hogi.`)) return;
+            const editing = getEditingArrayItems(items);
+            const adjustedEditing = new Set([...editing].filter(itemIndex => itemIndex !== index)
+              .map(itemIndex => itemIndex > index ? itemIndex - 1 : itemIndex));
+            editing.clear();
+            adjustedEditing.forEach(itemIndex => editing.add(itemIndex));
             items.splice(index, 1);
             setter(items);
             markContentChanged();
             renderEditor();
           });
-          itemHead.append(itemTitle, deleteButton);
-          itemCard.append(itemHead);
+          menuActions.append(editButton, deleteButton);
+          itemMenu.append(menuButton, menuActions);
+          itemHead.append(thumbnail, itemCopy, itemMeta, itemMenu);
+          itemCard.append(itemHead, itemFields);
           if (isRecord(item)) {
-            renderObjectFields(itemCard, item, () => {}, true);
+            renderObjectFields(itemFields, item, () => {}, true);
           } else if (Array.isArray(item)) {
             const note = document.createElement("p");
             note.className = "field-note";
             note.textContent = "Nested lists are preserved when saving.";
-            itemCard.append(note);
+            itemFields.append(note);
           } else {
             const field = makeFieldCard(key, item, next => {
               items[index] = next;
               setter(items);
             }, { wide: true });
             field.classList.remove("wide");
-            itemCard.append(field);
+            itemFields.append(field);
           }
           section.append(itemCard);
         });
+        const searchEmpty = document.createElement("p");
+        searchEmpty.className = "array-search-empty empty-list hidden";
+        searchEmpty.textContent = "No matching content found.";
+        section.append(searchEmpty);
         return section;
       }
 
@@ -1272,6 +1796,7 @@
           wrapper.className = "field-grid";
           wrapper.append(renderArray("items", currentContent, next => { currentContent = next; }));
           editor.append(wrapper);
+          updateContentSearch();
           refreshPersonaTargets();
           return;
         }
@@ -1284,6 +1809,7 @@
           return;
         }
         renderObjectFields(editor, currentContent, () => {}, true);
+        updateContentSearch();
         refreshPersonaTargets();
       }
 
@@ -1458,6 +1984,34 @@
       });
 
       documentSelect.addEventListener("change", loadContent);
+      contentSearch.addEventListener("input", updateContentSearch);
+      previewSizeSelect.addEventListener("change", () => {
+        editor.dataset.previewSize = previewSizeSelect.value;
+      });
+      arrayLayoutSelect.addEventListener("change", () => {
+        editor.querySelectorAll("[data-array-key]").forEach(section => {
+          section.dataset.arrayLayout = arrayLayoutSelect.value;
+        });
+      });
+      editor.dataset.previewSize = previewSizeSelect.value;
+      createContentMenu.querySelectorAll("[data-create-document]").forEach(button => {
+        button.addEventListener("click", async () => {
+          createContentMenu.open = false;
+          const documentId = button.dataset.createDocument;
+          if (currentDocumentId !== documentId) {
+            documentSelect.value = documentId;
+            await loadContent();
+          }
+          if (currentDocumentId !== documentId || documentSelect.value !== documentId) return;
+          if (addDocumentItemButton.disabled) {
+            const message = "List abhi load nahi hui. Pehle section reload karke dobara try karein.";
+            setStatus(adminStatus, message, "error");
+            notify(message, "error");
+            return;
+          }
+          addDocumentItemButton.click();
+        });
+      });
       document.getElementById("askPersonaPulseButton").addEventListener("click", () => {
         const personaPanel = document.getElementById("personaPanel");
         personaPanel.open = true;
