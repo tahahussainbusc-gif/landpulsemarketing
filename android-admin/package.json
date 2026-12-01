@@ -1,0 +1,17 @@
+{
+  "name": "landpulse-marketing-studio-android",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Android app wrapper for the LandPulse Marketing Studio admin",
+  "scripts": {
+    "copy:web": "node scripts/copy-web.mjs",
+    "android:apk": "npm run copy:web && npx cap sync android && cd android && gradlew.bat assembleDebug"
+  },
+  "dependencies": {
+    "@capacitor/android": "^7.4.3",
+    "@capacitor/core": "^7.4.3"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^7.4.3"
+  }
+}

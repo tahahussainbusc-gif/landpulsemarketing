@@ -150,3 +150,6 @@ vite.config.ts.timestamp-*
 
 # Hostinger AI credentials
 /api/config.php
+
+# Generated Android admin web bundle
+/android-admin/www/
