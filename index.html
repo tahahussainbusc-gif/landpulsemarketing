@@ -1042,28 +1042,7 @@
         }
 
         async function fetchJSON(path) {
-            if (!window.firebaseContentStore) {
-                return fetchStaticJSON(path);
-            }
-
-            let timer;
-            try {
-                const cloudContent = await Promise.race([
-                    window.firebaseContentStore.read(path),
-                    new Promise((resolve, reject) => {
-                        timer = window.setTimeout(() => reject(new Error("Firestore request timed out")), 8000);
-                    })
-                ]);
-                if (cloudContent === null) {
-                    throw new Error(`Firestore content for ${path} has not been migrated`);
-                }
-                return cloudContent;
-            } catch (error) {
-                console.warn(`Using local JSON fallback for ${path}:`, error.message);
-                return fetchStaticJSON(path);
-            } finally {
-                window.clearTimeout(timer);
-            }
+            return fetchStaticJSON(path);
         }
 
         async function fetchStaticJSON(path) {
@@ -1408,7 +1387,7 @@
                     try {
                         profileData = await fetchJSON(profile.path);
                     } catch (error) {
-                        console.warn(`Could not load Firestore team profile ${profile.path}:`, error.message);
+                        console.warn(`Could not load team profile ${profile.path}:`, error.message);
                     }
 
                     const candidatePhotos = Object.prototype.hasOwnProperty.call(profileData, "photo")
@@ -1987,7 +1966,7 @@
                     }
                 }
             } catch (error) {
-                console.error("Could not load property inventory from Firestore:", error.message);
+                console.error("Could not load property inventory:", error.message);
             }
 
             populateLocationFilter();
@@ -2403,7 +2382,7 @@
             try {
                 const content = await fetchJSON("content/social-links.json");
                 if (!content || !Array.isArray(content.links)) {
-                    throw new Error("Firestore social-links content must contain a links array");
+                    throw new Error("Social-links content must contain a links array");
                 }
                 const links = content.links;
 
@@ -2439,44 +2418,6 @@
             ]);
             updateROI();
         });
-    </script>
-    <script type="module">
-        import { initializeApp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
-        import { getAnalytics } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-analytics.js";
-        import { doc, getDoc, getFirestore } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
-
-        const firebaseConfig = {
-            apiKey: "AIzaSyCPTwupO7Ki8Eiri2hheP9UpNW9UVsASKQ",
-            authDomain: "landpulsemarketing-a7bce.firebaseapp.com",
-            projectId: "landpulsemarketing-a7bce",
-            messagingSenderId: "519156346442",
-            appId: "1:519156346442:web:503c99c66fc21c56ed80b3",
-            measurementId: "G-NNKPV7L5KB"
-        };
-
-        const app = initializeApp(firebaseConfig);
-        getAnalytics(app);
-        const db = getFirestore(app);
-        const contentDocuments = {
-            "content/site.json": "site",
-            "content/properties.json": "properties",
-            "content/social-links.json": "social-links",
-            "PremiumProjects/inventory.json": "premium-projects",
-            "content/team/ceo.json": "team-ceo",
-            "content/team/manager.json": "team-manager",
-            "content/team/sales-executive.json": "team-sales-executive"
-        };
-
-        window.firebaseContentStore = {
-            async read(path) {
-                const documentId = contentDocuments[path];
-                if (!documentId) {
-                    return null;
-                }
-                const snapshot = await getDoc(doc(db, "siteContent", documentId));
-                return snapshot.exists() ? snapshot.data().content : null;
-            }
-        };
     </script>
 </body>
 </html>

@@ -25,6 +25,189 @@ function lp_load_config()
     require_once $config;
 }
 
+function lp_is_https()
+{
+    $forwardedProtocol = isset($_SERVER['HTTP_X_FORWARDED_PROTO']) ? strtolower(trim($_SERVER['HTTP_X_FORWARDED_PROTO'])) : '';
+    return (!empty($_SERVER['HTTPS']) && strtolower((string) $_SERVER['HTTPS']) !== 'off') ||
+        (isset($_SERVER['SERVER_PORT']) && (int) $_SERVER['SERVER_PORT'] === 443) ||
+        $forwardedProtocol === 'https';
+}
+
+function lp_require_https()
+{
+    if (!lp_is_https()) {
+        lp_json_response(400, array('error' => 'Open the admin website over HTTPS.'));
+    }
+}
+
+function lp_admin_users()
+{
+    if (!defined('LP_ADMIN_USERS') || !is_array(LP_ADMIN_USERS)) {
+        lp_json_response(503, array('error' => 'Admin accounts are not configured. Set password hashes for LP_ADMIN_USERS in api/config.php.'));
+    }
+
+    $users = array();
+    foreach (LP_ADMIN_USERS as $email => $passwordHash) {
+        $passwordInfo = is_string($passwordHash) ? password_get_info($passwordHash) : array();
+        if (is_string($email) && filter_var($email, FILTER_VALIDATE_EMAIL) &&
+            is_string($passwordHash) && !empty($passwordInfo['algo'])) {
+            $users[strtolower($email)] = $passwordHash;
+        }
+    }
+    if (!$users) {
+        lp_json_response(503, array('error' => 'No valid admin accounts are configured. Add an email and password_hash() value to LP_ADMIN_USERS in api/config.php.'));
+    }
+    return $users;
+}
+
+function lp_start_admin_session()
+{
+    lp_require_https();
+    if (session_status() === PHP_SESSION_ACTIVE) {
+        return;
+    }
+    ini_set('session.use_strict_mode', '1');
+    ini_set('session.use_only_cookies', '1');
+    ini_set('session.cookie_httponly', '1');
+    session_name('LPADMINSESSID');
+    session_set_cookie_params(array(
+        'lifetime' => 0,
+        'path' => '/',
+        'secure' => true,
+        'httponly' => true,
+        'samesite' => 'Strict'
+    ));
+    if (!session_start()) {
+        lp_json_response(500, array('error' => 'Could not start the admin session.'));
+    }
+    header('Cache-Control: no-store');
+    header('X-Content-Type-Options: nosniff');
+}
+
+function lp_admin_csrf_token()
+{
+    if (!isset($_SESSION['csrf_token']) || !is_string($_SESSION['csrf_token'])) {
+        try {
+            $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
+        } catch (Throwable $error) {
+            error_log('Could not generate an admin CSRF token: ' . $error->getMessage());
+            lp_json_response(500, array('error' => 'Could not prepare the admin session.'));
+        }
+    }
+    return $_SESSION['csrf_token'];
+}
+
+function lp_require_admin()
+{
+    lp_start_admin_session();
+    $users = lp_admin_users();
+    $email = isset($_SESSION['admin_email']) && is_string($_SESSION['admin_email'])
+        ? strtolower($_SESSION['admin_email'])
+        : '';
+    if ($email === '' || !isset($users[$email])) {
+        lp_json_response(401, array('error' => 'Sign in to the admin account and retry.'));
+    }
+    lp_admin_csrf_token();
+    return $email;
+}
+
+function lp_require_admin_csrf()
+{
+    $expected = lp_admin_csrf_token();
+    $provided = isset($_SERVER['HTTP_X_CSRF_TOKEN']) ? (string) $_SERVER['HTTP_X_CSRF_TOKEN'] : '';
+    if ($provided === '' || !hash_equals($expected, $provided)) {
+        lp_json_response(403, array('error' => 'Admin session verification failed. Reload the page and retry.'));
+    }
+}
+
+function lp_admin_login_rate_limit($failed)
+{
+    $privateDirectory = __DIR__ . '/private';
+    if (!is_dir($privateDirectory) && !mkdir($privateDirectory, 0700, true) && !is_dir($privateDirectory)) {
+        error_log('Could not create the private admin login state directory.');
+        lp_json_response(503, array('error' => 'Admin sign-in is temporarily unavailable.'));
+    }
+
+    $lock = fopen($privateDirectory . '/admin-login.lock', 'c');
+    if ($lock === false || !flock($lock, LOCK_EX)) {
+        if (is_resource($lock)) {
+            fclose($lock);
+        }
+        error_log('Could not lock admin login state.');
+        lp_json_response(503, array('error' => 'Admin sign-in is temporarily unavailable.'));
+    }
+
+    $statePath = $privateDirectory . '/admin-login-attempts.json';
+    $state = array();
+    if (is_file($statePath)) {
+        $storedState = file_get_contents($statePath);
+        $decodedState = $storedState === false ? null : json_decode($storedState, true);
+        if (!is_array($decodedState) || json_last_error() !== JSON_ERROR_NONE) {
+            flock($lock, LOCK_UN);
+            fclose($lock);
+            error_log('The private admin login state file is invalid.');
+            lp_json_response(503, array('error' => 'Admin sign-in is temporarily unavailable.'));
+        }
+        $state = $decodedState;
+    }
+
+    $remoteAddress = isset($_SERVER['REMOTE_ADDR']) ? (string) $_SERVER['REMOTE_ADDR'] : '';
+    $addressKey = hash('sha256', $remoteAddress);
+    $now = time();
+    $entry = isset($state[$addressKey]) && is_array($state[$addressKey])
+        ? $state[$addressKey]
+        : array('count' => 0, 'started' => $now, 'blockedUntil' => 0);
+    $blocked = isset($entry['blockedUntil']) && (int) $entry['blockedUntil'] > $now;
+
+    if ($failed === null) {
+        flock($lock, LOCK_UN);
+        fclose($lock);
+        return $blocked;
+    }
+    if ($blocked) {
+        flock($lock, LOCK_UN);
+        fclose($lock);
+        return true;
+    }
+    if ($failed) {
+        if (!isset($entry['started']) || $now - (int) $entry['started'] >= 900) {
+            $entry = array('count' => 0, 'started' => $now, 'blockedUntil' => 0);
+        }
+        $entry['count'] = isset($entry['count']) ? (int) $entry['count'] + 1 : 1;
+        if ($entry['count'] >= 8) {
+            $entry['blockedUntil'] = $now + 900;
+        }
+        $state[$addressKey] = $entry;
+    } else {
+        unset($state[$addressKey]);
+    }
+
+    foreach ($state as $key => $savedEntry) {
+        if (!is_array($savedEntry) ||
+            (isset($savedEntry['started']) && $now - (int) $savedEntry['started'] >= 900 &&
+                (!isset($savedEntry['blockedUntil']) || (int) $savedEntry['blockedUntil'] <= $now))) {
+            unset($state[$key]);
+        }
+    }
+    $encodedState = json_encode($state);
+    $temporaryPath = tempnam($privateDirectory, '.login-state-');
+    if ($encodedState === false || $temporaryPath === false ||
+        file_put_contents($temporaryPath, $encodedState, LOCK_EX) === false ||
+        !rename($temporaryPath, $statePath)) {
+        if (is_string($temporaryPath) && is_file($temporaryPath)) {
+            unlink($temporaryPath);
+        }
+        flock($lock, LOCK_UN);
+        fclose($lock);
+        error_log('Could not save private admin login state.');
+        lp_json_response(503, array('error' => 'Admin sign-in is temporarily unavailable.'));
+    }
+    @chmod($statePath, 0600);
+    flock($lock, LOCK_UN);
+    fclose($lock);
+    return $blocked;
+}
+
 function lp_require_post()
 {
     if (isset($_SERVER['REQUEST_METHOD']) && $_SERVER['REQUEST_METHOD'] !== 'POST') {
@@ -33,7 +216,7 @@ function lp_require_post()
     }
 }
 
-function lp_read_json_body($maxBytes)
+function lp_read_json_body($maxBytes, $associative = true)
 {
     $body = file_get_contents('php://input');
     if ($body === false || $body === '') {
@@ -43,8 +226,8 @@ function lp_read_json_body($maxBytes)
         lp_json_response(413, array('error' => 'Request body is too large.'));
     }
 
-    $request = json_decode($body, true);
-    if (!is_array($request)) {
+    $request = json_decode($body, $associative);
+    if (!is_array($request) && !is_object($request)) {
         lp_json_response(400, array('error' => 'Request body must be valid JSON.'));
     }
     return $request;
@@ -205,56 +388,6 @@ function lp_require_ai_provider()
         lp_json_response(503, array('error' => 'Set a valid AI provider key in api/config.php.'));
     }
     return $providers;
-}
-
-function lp_validate_firebase_admin($token)
-{
-    if (!defined('LP_FIREBASE_API_KEY') || !defined('LP_FIREBASE_PROJECT_ID') ||
-        LP_FIREBASE_API_KEY === '' || LP_FIREBASE_PROJECT_ID === '') {
-        throw new RuntimeException('Firebase verification is not configured.');
-    }
-
-    $lookupUrl = 'https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=' . rawurlencode(LP_FIREBASE_API_KEY);
-    $lookup = lp_http_request(
-        $lookupUrl,
-        array('Content-Type: application/json'),
-        array('idToken' => $token),
-        'POST',
-        15
-    );
-    if ($lookup['status'] === 400 || $lookup['status'] === 401) {
-        return false;
-    }
-    if ($lookup['status'] < 200 || $lookup['status'] >= 300) {
-        throw new RuntimeException('Firebase identity lookup returned HTTP ' . $lookup['status'] . '.');
-    }
-
-    $identity = lp_decode_provider_response($lookup);
-    $uid = isset($identity['users'][0]['localId']) ? $identity['users'][0]['localId'] : '';
-    if ($uid === '') {
-        return false;
-    }
-
-    $documentUrl = 'https://firestore.googleapis.com/v1/projects/' .
-        rawurlencode(LP_FIREBASE_PROJECT_ID) .
-        '/databases/(default)/documents/admins/' . rawurlencode($uid);
-    $document = lp_http_request(
-        $documentUrl,
-        array('Authorization: Bearer ' . $token, 'Accept: application/json'),
-        null,
-        'GET',
-        15
-    );
-    if ($document['status'] === 401 || $document['status'] === 403 || $document['status'] === 404) {
-        return false;
-    }
-    if ($document['status'] < 200 || $document['status'] >= 300) {
-        throw new RuntimeException('Firebase admin lookup returned HTTP ' . $document['status'] . '.');
-    }
-
-    $admin = lp_decode_provider_response($document);
-    return isset($admin['fields']['role']['stringValue']) &&
-        $admin['fields']['role']['stringValue'] === 'admin';
 }
 
 lp_load_config();

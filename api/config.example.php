@@ -13,6 +13,8 @@ define('LP_GROQ_API_KEY', '');
 define('LP_GROQ_MODEL', 'llama-3.3-70b-versatile');
 define('LP_OPENAI_API_KEY', '');
 define('LP_OPENAI_MODEL', 'gpt-4o-mini');
-define('LP_FIREBASE_API_KEY', 'AIzaSyCPTwupO7Ki8Eiri2hheP9UpNW9UVsASKQ');
-define('LP_FIREBASE_PROJECT_ID', 'landpulsemarketing-a7bce');
+define('LP_ADMIN_USERS', array(
+    // Replace with real account email => password_hash('your-private-password', PASSWORD_DEFAULT).
+    'admin@example.com' => 'REPLACE_WITH_PASSWORD_HASH'
+));
 define('LP_APK_DOWNLOAD_PASSWORD', 'SET_A_NEW_PRIVATE_PASSWORD_HERE');

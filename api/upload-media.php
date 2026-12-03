@@ -1,50 +1,9 @@
 <?php
 require_once __DIR__ . '/_common.php';
 
-$allowedOrigins = array(
-    'https://landpulsemarketing.com',
-    'https://www.landpulsemarketing.com',
-    'https://localhost'
-);
-$origin = isset($_SERVER['HTTP_ORIGIN']) ? trim($_SERVER['HTTP_ORIGIN']) : '';
-header('Vary: Origin');
-if ($origin !== '') {
-    if (!in_array($origin, $allowedOrigins, true)) {
-        lp_json_response(403, array('error' => 'This app origin is not allowed to upload media.'));
-    }
-    header('Access-Control-Allow-Origin: ' . $origin);
-}
-header('Access-Control-Allow-Methods: POST, OPTIONS');
-header('Access-Control-Allow-Headers: Authorization, Content-Type');
-header('Access-Control-Max-Age: 3600');
-
-if (isset($_SERVER['REQUEST_METHOD']) && $_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
-    http_response_code(204);
-    exit;
-}
-
 lp_require_post();
-$forwardedProtocol = isset($_SERVER['HTTP_X_FORWARDED_PROTO']) ? strtolower(trim($_SERVER['HTTP_X_FORWARDED_PROTO'])) : '';
-$isHttps = (!empty($_SERVER['HTTPS']) && strtolower((string) $_SERVER['HTTPS']) !== 'off') ||
-    (isset($_SERVER['SERVER_PORT']) && (int) $_SERVER['SERVER_PORT'] === 443) ||
-    $forwardedProtocol === 'https';
-if (!$isHttps) {
-    lp_json_response(400, array('error' => 'Open the admin website over HTTPS before uploading media.'));
-}
-
-$authorization = isset($_SERVER['HTTP_AUTHORIZATION']) ? $_SERVER['HTTP_AUTHORIZATION'] : '';
-if (!preg_match('/^Bearer\s+(.+)$/i', $authorization, $matches)) {
-    lp_json_response(401, array('error' => 'Sign in to the admin account before uploading media.'));
-}
-
-try {
-    if (!lp_validate_firebase_admin(trim($matches[1]))) {
-        lp_json_response(401, array('error' => 'Only signed-in LandPulse admins can upload media.'));
-    }
-} catch (Throwable $error) {
-    error_log('Could not verify media upload admin: ' . $error->getMessage());
-    lp_json_response(503, array('error' => 'Could not verify your admin session. Please sign in again and retry.'));
-}
+lp_require_admin();
+lp_require_admin_csrf();
 
 if (!isset($_FILES['file']) || !is_array($_FILES['file'])) {
     $contentLength = isset($_SERVER['CONTENT_LENGTH']) ? (int) $_SERVER['CONTENT_LENGTH'] : 0;

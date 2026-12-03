@@ -2,27 +2,8 @@
 require_once __DIR__ . '/_common.php';
 
 lp_require_post();
-$forwardedProtocol = isset($_SERVER['HTTP_X_FORWARDED_PROTO']) ? strtolower(trim($_SERVER['HTTP_X_FORWARDED_PROTO'])) : '';
-$isHttps = (!empty($_SERVER['HTTPS']) && strtolower((string) $_SERVER['HTTPS']) !== 'off') ||
-    (isset($_SERVER['SERVER_PORT']) && (int) $_SERVER['SERVER_PORT'] === 443) ||
-    $forwardedProtocol === 'https';
-if (!$isHttps) {
-    lp_json_response(400, array('error' => 'Open the admin website over HTTPS to download the APK safely.'));
-}
-
-$authorization = isset($_SERVER['HTTP_AUTHORIZATION']) ? $_SERVER['HTTP_AUTHORIZATION'] : '';
-if (!preg_match('/^Bearer\s+(.+)$/i', $authorization, $matches)) {
-    lp_json_response(401, array('error' => 'Sign in to the admin account before downloading the APK.'));
-}
-
-try {
-    if (!lp_validate_firebase_admin(trim($matches[1]))) {
-        lp_json_response(401, array('error' => 'Only signed-in LandPulse admins can download the APK.'));
-    }
-} catch (Throwable $error) {
-    error_log('Could not verify APK download admin: ' . $error->getMessage());
-    lp_json_response(503, array('error' => 'Could not verify your admin session. Please sign in again and retry.'));
-}
+lp_require_admin();
+lp_require_admin_csrf();
 
 if (!defined('LP_APK_DOWNLOAD_PASSWORD') ||
     !is_string(LP_APK_DOWNLOAD_PASSWORD) ||

@@ -629,7 +629,7 @@
 
       <section id="loginPanel" class="panel auth-panel hidden">
         <h1>Welcome back</h1>
-        <p>Sign in with an approved Firebase admin account to manage your live website.</p>
+        <p>Sign in with your configured website admin account to manage published content.</p>
         <form id="loginForm">
           <label class="field-label" for="email">Email</label>
           <input id="email" type="email" autocomplete="username" required>
@@ -731,7 +731,6 @@
                 <input id="contentSearch" type="search" placeholder="Search titles, locations, details..." autocomplete="off">
               </div>
               <div class="toolbar-actions">
-                <button id="importButton" class="button ghost" type="button">Import content</button>
                 <button id="loadButton" class="button ghost" type="button">Reload</button>
               </div>
             </div>
@@ -794,7 +793,7 @@
             <div id="contentEditor" aria-live="polite"></div>
 
             <div class="footer-actions">
-              <p>Changes are published to your live website when saved.</p>
+              <p>Changes publish to the live website when saved. A private backup is created before every publish.</p>
               <button id="saveButton" class="button" type="button">Save &amp; publish</button>
             </div>
             <p id="adminStatus" class="status" role="status" aria-live="polite"></p>
@@ -803,45 +802,7 @@
       </section>
     </main>
 
-    <script type="module">
-      import { initializeApp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
-      import {
-        getAuth,
-        getIdToken,
-        onAuthStateChanged,
-        signInWithEmailAndPassword,
-        signOut
-      } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
-      import {
-        doc,
-        getDoc,
-        getFirestore,
-        serverTimestamp,
-        setDoc,
-        writeBatch
-      } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
-      const firebaseConfig = {
-        apiKey: "AIzaSyCPTwupO7Ki8Eiri2hheP9UpNW9UVsASKQ",
-        authDomain: "landpulsemarketing-a7bce.firebaseapp.com",
-        projectId: "landpulsemarketing-a7bce",
-        messagingSenderId: "519156346442",
-        appId: "1:519156346442:web:503c99c66fc21c56ed80b3",
-        measurementId: "G-NNKPV7L5KB"
-      };
-
-      const app = initializeApp(firebaseConfig);
-      const auth = getAuth(app);
-      const db = getFirestore(app);
-      const mediaUploadUrl = "https://landpulsemarketing.com/api/upload-media.php";
-      const documents = {
-        site: "/content/site.json",
-        properties: "/content/properties.json",
-        "premium-projects": "/PremiumProjects/inventory.json",
-        "social-links": "/content/social-links.json",
-        "team-ceo": "/content/team/ceo.json",
-        "team-manager": "/content/team/manager.json",
-        "team-sales-executive": "/content/team/sales-executive.json"
-      };
+    <script>
       const documentTitles = {
         site: "Content Page",
         properties: "Property Listing",
@@ -857,8 +818,7 @@
       const loginStatus = document.getElementById("status");
       const adminStatus = document.getElementById("adminStatus");
       const editor = document.getElementById("contentEditor");
-      let accessDenied = false;
-      let authCheckId = 0;
+      let csrfToken = "";
       let contentLoadId = 0;
       let currentContent = null;
       let currentDocumentId = null;
@@ -871,7 +831,6 @@
       let personaTargets = [];
       const editingArrayItems = new WeakMap();
       let toastTimer;
-      const firestoreTimeoutMs = 8000;
       const saveButton = document.getElementById("saveButton");
       const documentSelect = document.getElementById("documentSelect");
       const contentSearch = document.getElementById("contentSearch");
@@ -916,14 +875,37 @@
         element.dataset.kind = kind || "info";
       }
 
-      function withFirestoreTimeout(operation, message) {
-        let timer;
-        return Promise.race([
-          operation,
-          new Promise((resolve, reject) => {
-            timer = window.setTimeout(() => reject(new Error(message)), firestoreTimeoutMs);
-          })
-        ]).finally(() => window.clearTimeout(timer));
+      async function adminRequest(url, options) {
+        const requestOptions = options || {};
+        const headers = new Headers(requestOptions.headers || {});
+        if (csrfToken && requestOptions.method && requestOptions.method.toUpperCase() !== "GET") {
+          headers.set("X-CSRF-Token", csrfToken);
+        }
+        const response = await fetch(url, {
+          ...requestOptions,
+          headers,
+          credentials: "same-origin",
+          cache: "no-store"
+        });
+        let payload;
+        try {
+          payload = await response.json();
+        } catch (error) {
+          if (!(error instanceof SyntaxError)) throw error;
+          throw new Error(`The admin server returned an invalid response (HTTP ${response.status}).`);
+        }
+        if (!response.ok) {
+          const message = payload && typeof payload.error === "string"
+            ? payload.error
+            : `Admin request failed (HTTP ${response.status}).`;
+          if (response.status === 401) {
+            csrfToken = "";
+            setAuthenticatedView(null);
+            setStatus(loginStatus, message, "error");
+          }
+          throw new Error(message);
+        }
+        return payload;
       }
 
       function updateSaveButton() {
@@ -1065,8 +1047,7 @@
         if (typeof location === "string") data.location = limitPersonaText(location, 1000);
         if (typeof target.parent.projectTitle === "string") data.projectTitle = limitPersonaText(target.parent.projectTitle, 1000);
 
-        const user = auth.currentUser;
-        if (!user) {
+        if (!csrfToken) {
           setStatus(adminStatus, "Persona Pulse use karne ke liye admin account se sign in karein.", "error");
           return;
         }
@@ -1078,17 +1059,11 @@
         updatePersonaControls();
 
         try {
-          const token = await getIdToken(user);
-          const response = await fetch("/api/generate-content.php", {
+          const payload = await adminRequest("/api/generate-content.php", {
             method: "POST",
-            headers: {
-              "Content-Type": "application/json",
-              "Authorization": `Bearer ${token}`
-            },
+            headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ type, field, data })
           });
-          const payload = await response.json();
-          if (!response.ok) throw new Error(payload.error || "Persona Pulse content generate nahi kar saka.");
           if (typeof payload.content !== "string" || !payload.content.trim()) {
             throw new Error("Persona Pulse ne khaali draft return kiya. Dobara koshish karein.");
           }
@@ -1125,18 +1100,16 @@
           if (!currentContent || typeof currentContent !== "object") {
             throw new Error("Content ka top-level object ya array hona chahiye.");
           }
-          await withFirestoreTimeout(
-            setDoc(doc(db, "siteContent", documentSelect.value), {
-              content: currentContent,
-              updatedAt: serverTimestamp()
-            }),
-            "Save ka Firebase jawab 8 seconds mein nahi aya. Reload karke dekhein ke change save hui ya nahi."
-          );
+          const result = await adminRequest("/api/admin-content.php", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ id: documentSelect.value, content: currentContent })
+          });
           saved = true;
           hasUnsavedChanges = editVersion !== savedVersion;
           const message = hasUnsavedChanges
             ? "Save ho gayi, lekin is dauran ki gayi nayi tabdeeliyan abhi save nahi hui."
-            : successMessage;
+            : `${successMessage} Private backup created (${result.backup}).`;
           setStatus(adminStatus, message, hasUnsavedChanges ? "info" : "success");
           notify(message);
         } catch (error) {
@@ -1214,18 +1187,7 @@
         loginPanel.classList.toggle("hidden", Boolean(user));
         adminPanel.classList.toggle("hidden", !user);
         if (user) {
-          document.getElementById("signedInUser").textContent = `Signed in as ${user.email || user.uid}`;
-        }
-      }
-
-      async function denyAdminAccess(message) {
-        accessDenied = true;
-        setStatus(loginStatus, message, "error");
-        try {
-          await signOut(auth);
-        } catch (error) {
-          setAuthenticatedView(null);
-          setStatus(loginStatus, `${message} Sign-out failed: ${error.message || "Unknown error."}`, "error");
+          document.getElementById("signedInUser").textContent = `Signed in as ${user.email}`;
         }
       }
 
@@ -1432,9 +1394,7 @@
       }
 
       async function uploadMediaToHostinger(file, onProgress) {
-        const user = auth.currentUser;
-        if (!user) throw new Error("Admin session expire hui hai. Dobara sign in karein.");
-        const token = await getIdToken(user);
+        if (!csrfToken) throw new Error("Admin session expire hui hai. Dobara sign in karein.");
 
         return new Promise((resolve, reject) => {
           const request = new XMLHttpRequest();
@@ -1463,8 +1423,8 @@
             }, 60000);
           };
 
-          request.open("POST", mediaUploadUrl);
-          request.setRequestHeader("Authorization", `Bearer ${token}`);
+          request.open("POST", "/api/upload-media.php");
+          request.setRequestHeader("X-CSRF-Token", csrfToken);
           request.upload.addEventListener("progress", event => {
             resetStallTimeout();
             onProgress(event);
@@ -2040,30 +2000,12 @@
         setStatus(adminStatus, "Loading content...", "info");
         showEditorSkeleton();
         try {
-          const snapshot = await withFirestoreTimeout(
-            getDoc(doc(db, "siteContent", documentId)),
-            "Firestore se 8 seconds mein jawab nahi mila. Internet aur Firebase connection check karke Reload document karein."
-          );
+          const result = await adminRequest(`/api/admin-content.php?id=${encodeURIComponent(documentId)}`);
           if (requestId !== contentLoadId) return;
-          if (snapshot.exists()) {
-            currentContent = snapshot.data().content;
-            syncWorkspaceNavigation(documentId);
-            renderEditor();
-            setStatus(adminStatus, "Firestore content loaded.", "success");
-            return;
-          }
-
-          const response = await fetch(documents[documentId], { cache: "no-store" });
-          if (!response.ok) {
-            throw new Error(`Could not load default JSON (${response.status}).`);
-          }
-          currentContent = await response.json();
-          if (requestId !== contentLoadId) return;
+          currentContent = result.content;
           syncWorkspaceNavigation(documentId);
           renderEditor();
-          setStatus(adminStatus, "Local copy loaded. Save & publish dabane par Firestore mein save hogi.", "info");
-          hasUnsavedChanges = true;
-          updateSaveButton();
+          setStatus(adminStatus, "Published JSON content loaded.", "success");
         } catch (error) {
           if (requestId !== contentLoadId) return;
           currentContent = null;
@@ -2075,72 +2017,26 @@
         }
       }
 
-      document.getElementById("importButton").addEventListener("click", async event => {
-        if (!window.confirm("Existing JSON files ko Firestore mein import karein? Pehle se maujood Firestore documents overwrite nahi honge.")) {
-          return;
-        }
-
-        const button = event.currentTarget;
-        setButtonLoading(button, true, "Importing...");
-        setStatus(adminStatus, "Missing content documents import ho rahe hain...", "info");
-        try {
-          const batch = writeBatch(db);
-          const results = await Promise.all(Object.entries(documents).map(async ([documentId, path]) => {
-            const reference = doc(db, "siteContent", documentId);
-            const existing = await withFirestoreTimeout(
-              getDoc(reference),
-              "Firebase response slow hai. Internet check karke dobara import karein."
-            );
-            if (existing.exists()) {
-              return { reference, imported: false };
-            }
-
-            const response = await fetch(path, { cache: "no-store" });
-            if (!response.ok) {
-              throw new Error(`Could not load ${path} for migration (${response.status}).`);
-            }
-            const content = await response.json();
-            if (!content || typeof content !== "object") {
-              throw new Error(`${path} must contain a JSON object or array.`);
-            }
-            return { reference, content, imported: true };
-          }));
-          const missing = results.filter(result => result.imported);
-          missing.forEach(result => batch.set(result.reference, {
-            content: result.content,
-            updatedAt: serverTimestamp()
-          }));
-          if (missing.length) {
-            await withFirestoreTimeout(
-              batch.commit(),
-              "Firebase import ka jawab 8 seconds mein nahi aya. Reload karke imported documents check karein."
-            );
-          }
-          const message = `Migration complete. ${missing.length} document(s) imported; existing Firestore documents were preserved.`;
-          setStatus(adminStatus, message, "success");
-          notify(message);
-        } catch (error) {
-          setStatus(adminStatus, error.message || "JSON migration failed.", "error");
-          notify(error.message || "JSON migration failed.", "error");
-        } finally {
-          setButtonLoading(button, false, "Import missing JSON documents");
-        }
-      });
-
       document.getElementById("loginForm").addEventListener("submit", async event => {
         event.preventDefault();
         const button = document.getElementById("loginButton");
         setButtonLoading(button, true, "Signing in...");
         setStatus(loginStatus, "Signing in...", "info");
         try {
-          await withFirestoreTimeout(
-            signInWithEmailAndPassword(
-              auth,
-              document.getElementById("email").value.trim(),
-              document.getElementById("password").value
-            ),
-            "Sign-in mein 8 seconds se zyada lag gaye. Internet connection check karke dobara koshish karein."
-          );
+          const result = await adminRequest("/api/admin-auth.php", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              action: "login",
+              email: document.getElementById("email").value.trim(),
+              password: document.getElementById("password").value
+            })
+          });
+          csrfToken = result.csrfToken;
+          document.getElementById("password").value = "";
+          setAuthenticatedView({ email: result.email });
+          setStatus(loginStatus, "", "info");
+          await loadContent();
         } catch (error) {
           setStatus(loginStatus, error.message || "Sign-in failed.", "error");
         } finally {
@@ -2152,7 +2048,14 @@
         const button = event.currentTarget;
         setButtonLoading(button, true, "Signing out...");
         try {
-          await signOut(auth);
+          await adminRequest("/api/admin-auth.php", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ action: "logout" })
+          });
+          csrfToken = "";
+          setAuthenticatedView(null);
+          setStatus(loginStatus, "You have signed out.", "success");
         } catch (error) {
           setStatus(adminStatus, error.message || "Could not sign out.", "error");
           notify(error.message || "Could not sign out.", "error");
@@ -2272,8 +2175,7 @@
       });
       downloadApkForm.addEventListener("submit", async event => {
         event.preventDefault();
-        const user = auth.currentUser;
-        if (!user) {
+        if (!csrfToken) {
           setStatus(downloadApkStatus, "Pehle admin account mein dobara sign in karein.", "error");
           return;
         }
@@ -2281,13 +2183,13 @@
         setButtonLoading(confirmApkDownloadButton, true, "Checking access...");
         setStatus(downloadApkStatus, "Admin access verify ho rahi hai...", "info");
         try {
-          const token = await getIdToken(user);
           const response = await fetch("/api/download-studio-apk.php", {
             method: "POST",
             headers: {
-              "Authorization": `Bearer ${token}`,
+              "X-CSRF-Token": csrfToken,
               "Content-Type": "application/json"
             },
+            credentials: "same-origin",
             body: JSON.stringify({ password: downloadApkPassword.value })
           });
           if (!response.ok) {
@@ -2327,40 +2229,23 @@
         }
       });
 
-      onAuthStateChanged(auth, async user => {
-        const checkId = ++authCheckId;
-        if (!user) {
-          setAuthenticatedView(null);
-          if (!accessDenied) {
-            setStatus(loginStatus, "", "info");
-          }
-          return;
-        }
-
-        authLoading.classList.remove("hidden");
-        loginPanel.classList.add("hidden");
-        adminPanel.classList.add("hidden");
+      async function initializeAdminSession() {
         try {
-          const adminDocument = await withFirestoreTimeout(
-            getDoc(doc(db, "admins", user.uid)),
-            "Firebase se admin access check nahi ho saka. Internet aur Firebase connection check karein."
-          );
-          if (checkId !== authCheckId) {
-            return;
+          const result = await adminRequest("/api/admin-auth.php");
+          csrfToken = result.csrfToken;
+          if (result.authenticated) {
+            setAuthenticatedView({ email: result.email });
+            await loadContent();
+          } else {
+            setAuthenticatedView(null);
           }
-          if (!adminDocument.exists() || adminDocument.data().role !== "admin") {
-            await denyAdminAccess("Login hua, lekin is account ko admin access nahi diya gaya. Firebase Console mein admins/{UID} document par role: \"admin\" set karein.");
-            return;
-          }
-          accessDenied = false;
-          setAuthenticatedView(user);
-          await loadContent();
         } catch (error) {
-          if (checkId === authCheckId) {
-            await denyAdminAccess(error.message || "Admin access verify nahi ho saka.");
-          }
+          setAuthenticatedView(null);
+          setStatus(loginStatus, error.message || "Could not check the admin session.", "error");
         }
-      });
+      }
+
+      initializeAdminSession();
     </script>
   </body>
 </html>

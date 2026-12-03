@@ -2,19 +2,8 @@
 require_once __DIR__ . '/_common.php';
 
 lp_require_post();
-$authorization = isset($_SERVER['HTTP_AUTHORIZATION']) ? $_SERVER['HTTP_AUTHORIZATION'] : '';
-if (!preg_match('/^Bearer\s+(.+)$/i', $authorization, $matches)) {
-    lp_json_response(401, array('error' => 'Sign in to the CMS before generating content.'));
-}
-
-try {
-    if (!lp_validate_firebase_admin(trim($matches[1]))) {
-        lp_json_response(401, array('error' => 'Only signed-in CMS admins can generate content.'));
-    }
-} catch (Throwable $error) {
-    error_log('Could not verify CMS admin: ' . $error->getMessage());
-    lp_json_response(503, array('error' => 'Could not verify your CMS session. Please sign in again and retry.'));
-}
+lp_require_admin();
+lp_require_admin_csrf();
 
 $request = lp_read_json_body(32000);
 if (!isset($request['type'], $request['field'], $request['data']) ||
