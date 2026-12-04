@@ -28,7 +28,7 @@ The panel provides homepage, property, project, social-link, and team-profile ed
 
 Admin sessions use secure, HttpOnly, SameSite cookies and CSRF tokens, with sign-in throttled after repeated failures. Publishing, media uploads, AI copy generation, and APK downloads require the signed-in PHP session. Uploads remain limited to 50 MB and are saved in `public_html/uploads/media/`; if Hostinger rejects a file, check `upload_max_filesize` and `post_max_size` in hPanel.
 
-Keep the old Firebase project and Firestore data available until the PHP admin has been configured, deployed, and verified against every content section. The website and PHP endpoints no longer use Firebase, but retaining the old service during the transition gives you a rollback/data-recovery option. Export any Firestore-only edits before disabling Firebase; edits already present only in Firestore are not automatically copied into the JSON files.
+Firebase Authentication and Firestore are no longer used by the website or admin. The Firebase data is not part of the PHP fallback or recovery process, so verify every website section against the JSON files before deployment. Content stored only in Firebase was not automatically copied into these JSON files.
 
 Company Stats should contain verified figures before publishing. Premium projects whose title or location contains "Town" remain visible, but their price is intentionally hidden. The homepage welcome intro fades out after 3.8 seconds.
 
